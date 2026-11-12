@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f7f3">
+  <meta name="description" content="657道AI芯片架构师面试题，14个主题。逐题作答、对照参考答案、收藏复习，手机和电脑随时练习。">
+  <title>芯练 · AI芯片架构师面试</title>
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#question-title">跳到当前题目</a>
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">芯</span><span>芯练<span class="brand-en">CHIPPREP</span></span></div>
+    <div class="top-divider"></div><span class="product-label">AI 芯片架构师面试</span>
+    <nav class="topnav" aria-label="主导航">
+      <button class="topnav-button active" id="practice-nav">逐题练习</button>
+      <button class="topnav-button" id="library-nav">题目目录</button>
+      <button class="topnav-button" id="records-nav">练习记录</button>
+    </nav>
+    <div class="header-actions">
+      <button class="search-launch" id="search-launch"><svg aria-hidden="true"><use href="#i-search"/></svg><span>搜索题目、知识点</span><kbd>Ctrl K</kbd></button>
+      <button class="icon-button mobile-menu" id="menu-toggle" aria-label="打开章节导航" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+  <aside class="sidebar" id="sidebar" aria-label="题库章节">
+    <div class="sidebar-heading"><span>我的题库</span><span class="small-pill">657 题</span></div>
+    <div class="scope-navigation">
+      <button class="scope-button active" data-scope="all"><svg aria-hidden="true"><use href="#i-grid"/></svg><span>全部题目</span><span class="nav-count">657</span></button>
+      <button class="scope-button" data-scope="starred"><svg aria-hidden="true"><use href="#i-star"/></svg><span>我的收藏</span><span class="nav-count" id="star-count">0</span></button>
+      <button class="scope-button" data-scope="review"><svg aria-hidden="true"><use href="#i-repeat"/></svg><span>待复习</span><span class="nav-count" id="review-count">0</span></button>
+    </div>
+    <div class="chapter-label">按章节练习 <span>14 个主题</span></div>
+    <nav id="chapter-list" class="chapter-list" aria-label="选择章节"></nav>
+    <div class="sidebar-footer">
+      <div class="journey-heading"><svg aria-hidden="true"><use href="#i-sprout"/></svg><span>每天一小步，架构更清楚。</span></div>
+      <div class="journey-progress"><span id="overall-mastered">已掌握 0 / 657</span><span id="overall-percent">0%</span></div>
+      <div class="progress-track"><div id="overall-progress"></div></div>
+      <button class="text-button source-button" id="about-button"><svg aria-hidden="true"><use href="#i-file"/></svg>题库来源与使用说明</button>
+    </div>
+  </aside>
+  <main class="workspace" id="workspace">
+    <div class="page-heading">
+      <div><div class="eyebrow"><span class="live-dot"></span> KNOWLEDGE INTO CONFIDENCE</div><h1>把架构思路，说清楚。</h1><p>从一道题开始，练习有依据、有取舍的回答。</p></div>
+      <button class="outline-button records-shortcut" id="progress-button"><svg aria-hidden="true"><use href="#i-chart"/></svg>我的进度</button>
+    </div>
+    <section class="stats" aria-label="练习概况">
+      <div class="stat"><span class="stat-icon green"><svg aria-hidden="true"><use href="#i-grid"/></svg></span><div><span class="stat-label">完整题库</span><div class="stat-value">657 <small>题</small><span class="stat-caption">覆盖 14 个主题</span></div></div></div>
+      <div class="stat"><span class="stat-icon blue"><svg aria-hidden="true"><use href="#i-eye"/></svg></span><div><span class="stat-label">已练习</span><div class="stat-value"><span id="practiced-stat">0</span> <small>题</small><span class="stat-caption" id="practiced-caption">从第一题开始</span></div></div></div>
+      <div class="stat"><span class="stat-icon amber"><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><span class="stat-label">已掌握</span><div class="stat-value"><span id="mastered-stat">0</span> <small>题</small><span class="stat-caption" id="mastered-caption">慢慢积累，持续进步</span></div></div></div>
+    </section>
+    <section class="practice-area" aria-label="逐题练习">
+      <div class="practice-toolbar">
+        <div class="mode-switch" role="group" aria-label="出题顺序"><button class="selected" id="sequential-mode" aria-pressed="true"><svg aria-hidden="true"><use href="#i-list"/></svg>顺序练习</button><button id="random-mode" aria-pressed="false"><svg aria-hidden="true"><use href="#i-shuffle"/></svg>随机抽题</button></div>
+        <button class="timer" id="timer-toggle" aria-label="开始答题计时"><svg aria-hidden="true"><use href="#i-clock"/></svg><span id="timer-value">00:00</span><span id="timer-action">开始计时</span></button>
+      </div>
+      <div class="filter-row"><div class="breadcrumb" id="breadcrumb">全部题目</div><div class="filter-fields"><label for="section-filter" class="sr-only">筛选小节</label><select id="section-filter"><option value="all">全部小节</option></select><label for="status-filter" class="sr-only">筛选掌握状态</label><select id="status-filter"><option value="all">全部状态</option><option value="unpracticed">未练习</option><option value="review">待复习</option><option value="mastered">已掌握</option></select></div></div>
+      <div id="loading-state" class="loading-state"><span class="loading-dot"></span>正在加载完整题库…</div>
+      <article class="question-card" id="question-card" hidden>
+        <div class="question-meta"><span class="question-number" id="question-number">QUESTION 001</span><span class="question-id" id="question-id"></span><span class="status-badge" id="question-status" hidden></span><button class="favorite-button" id="favorite-button" aria-label="收藏此题" aria-pressed="false"><svg aria-hidden="true"><use href="#i-star"/></svg><span>收藏</span></button></div>
+        <div class="section-name" id="section-name"></div>
+        <h2 id="question-title" tabindex="-1"></h2>
+        <div class="knowledge-tags" id="knowledge-tags" aria-label="相关知识点"></div>
+        <div class="answer-editor"><div class="editor-heading"><label for="draft-answer"><svg aria-hidden="true"><use href="#i-edit"/></svg>我的回答</label><span>先试着讲清楚，再看参考答案</span></div><textarea id="draft-answer" maxlength="40000" placeholder="写下你的思路、关键指标与架构取舍…&#10;也可以先口头回答，再展开参考答案。"></textarea><div class="editor-footer"><span id="draft-save-status"><span class="save-dot"></span>自动保存在当前设备</span><span id="character-count">0 字</span></div></div>
+        <div class="question-actions"><button class="primary-button reveal-button" id="reveal-button" aria-expanded="false" aria-controls="answer-panel"><svg aria-hidden="true"><use href="#i-eye"/></svg><span>查看参考答案</span><kbd>空格</kbd></button><a class="source-link" id="source-link" href="./assets/source.pdf" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-file"/></svg><span>原文第 27 页</span><svg class="external-icon" aria-hidden="true"><use href="#i-external"/></svg></a></div>
+      </article>
+      <section class="answer-panel" id="answer-panel" aria-label="参考答案与自评" hidden>
+        <div class="answer-tabs" role="tablist" aria-label="答案内容"><button class="selected" id="tab-answer" role="tab" aria-selected="true" aria-controls="tab-content" data-tab="answer">参考答案</button><button id="tab-interpretation" role="tab" aria-selected="false" aria-controls="tab-content" tabindex="-1" data-tab="interpretation">题目解读</button><button id="tab-knowledge" role="tab" aria-selected="false" aria-controls="tab-content" tabindex="-1" data-tab="knowledge">知识点</button><span>原 PDF 内容</span></div>
+        <div class="answer-content" id="tab-content" role="tabpanel" aria-labelledby="tab-answer"></div>
+        <details class="extension" id="extension" hidden><summary>拓展思考</summary><div id="extension-content"></div></details>
+        <div class="self-assessment"><div><strong>这道题，你掌握了吗？</strong><p>对照参考答案，给自己一个真实的判断。</p></div><div class="rating-buttons"><button class="review-button" id="mark-review" aria-pressed="false"><svg aria-hidden="true"><use href="#i-repeat"/></svg>还需复习</button><button class="mastered-button" id="mark-mastered" aria-pressed="false"><svg aria-hidden="true"><use href="#i-check"/></svg>已掌握</button></div></div>
+      </section>
+      <div class="empty-state" id="empty-state" hidden><div class="empty-icon"><svg aria-hidden="true"><use href="#i-sprout"/></svg></div><h2 id="empty-title">这里还没有题目</h2><p id="empty-description">调整筛选条件，继续开始练习。</p><button class="primary-button" id="reset-filter">查看全部题目</button></div>
+      <div class="question-navigation" id="question-navigation" hidden><button class="outline-button" id="previous-button"><svg aria-hidden="true"><use href="#i-left"/></svg>上一题</button><div><span id="position-label">第 1 / 657 题</span><span class="keyboard-hint">使用 ← → 切换题目</span></div><button class="next-button" id="next-button">下一题<svg aria-hidden="true"><use href="#i-right"/></svg></button></div>
+      <p class="practice-note"><svg aria-hidden="true"><use href="#i-shield"/></svg>回答与进度仅保存在当前浏览器。换设备时，可在「练习记录」中导出 / 导入。</p>
+    </section>
+    <footer class="page-footer"><span>芯练 CHIPPREP</span><span>一次专注，离清晰的表达更近一步。</span></footer>
+  </main>
+  <dialog id="library-dialog" class="library-dialog"><div class="dialog-heading"><div><div class="eyebrow">QUESTION LIBRARY</div><h2>找到下一道好问题</h2></div><button class="icon-button" data-close="library-dialog" aria-label="关闭题目目录"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="library-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="library-search" placeholder="搜索题目、知识点或题号，如 Roofline、1.1.1" aria-label="搜索题目" type="search" autocomplete="off"></div><div class="library-filters"><label for="library-chapter" class="sr-only">题目目录章节</label><select id="library-chapter"><option value="all">全部章节</option></select><span id="search-result-count">657 道题目</span></div><div id="search-results" class="search-results" aria-live="polite"></div><div class="dialog-footnote">点击题目开始练习 · 支持按题号直接定位</div></dialog>
+  <dialog id="records-dialog" class="records-dialog"><div class="dialog-heading"><div><div class="eyebrow">YOUR LEARNING JOURNEY</div><h2>每一步，都算数。</h2></div><button class="icon-button" data-close="records-dialog" aria-label="关闭练习记录"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="records-summary" id="records-summary"></div><div class="records-chapters" id="records-chapters"></div><div class="data-portability"><div><strong>把进度带到另一台设备</strong><p>导出文件后，在新设备打开同一链接并导入。导入会合并记录，保留更新的内容。</p></div><div class="portability-buttons"><button class="outline-button" id="export-progress"><svg aria-hidden="true"><use href="#i-download"/></svg>导出进度</button><button class="outline-button" id="import-progress"><svg aria-hidden="true"><use href="#i-upload"/></svg>导入进度</button></div><input type="file" id="import-file" accept="application/json,.json" hidden></div></dialog>
+  <dialog id="about-dialog" class="about-dialog"><div class="dialog-heading"><h2>关于这份题库</h2><button class="icon-button" data-close="about-dialog" aria-label="关闭使用说明"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><p>题库来自你提供的《AI芯片架构师面试题.pdf》，原文署名 <strong>ibug2019</strong>。完整收录 14 章、64 个小节、657 道题，以及对应的题目解读、知识点、参考答案与拓展思考。</p><p>先独立回答，再对照答案，用「还需复习」和「已掌握」记录自己的判断。练习统计以展开过参考答案或完成自评的题目计数。这里的掌握状态由你自评。</p><p>答案沿用原文表述。涉及产品规格、性能数值和经验阈值时，请结合具体代际、工作负载与实测条件理解。每道题都可打开对应的 PDF 原文。</p><p>链接可在手机、平板和电脑打开。进度保存在各设备浏览器中，可通过导入 / 导出迁移；浏览器清理网站数据会清除本机记录。</p><a class="primary-button" href="./assets/source.pdf" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-file"/></svg>打开完整原文 · 986 页</a><p class="design-credit">练习布局参考 <a href="https://www.hellointerview.com/practice/overview" target="_blank" rel="noopener">Hello Interview</a> 与 <a href="https://www.tryexponent.com/questions" target="_blank" rel="noopener">Exponent</a> 的题目导航与分步练习方式。</p></dialog>
+  <dialog id="complete-dialog" class="complete-dialog"><div class="dialog-heading"><h2>这一轮，完成了。</h2><button class="icon-button" data-close="complete-dialog" aria-label="关闭本轮完成提示"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="completion-art" aria-hidden="true"><svg><use href="#i-check"/></svg></div><p id="complete-description"></p><button class="primary-button" id="restart-round">再练一轮</button><button class="outline-button" id="review-round">复习薄弱题目</button></dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.5l-5.7 3 1.1-6.3-4.6-4.5 6.4-.9Z"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M20 7H8a5 5 0 0 0-5 5m17-5-4-4m4 4-4 4M4 17h12a5 5 0 0 0 5-5M4 17l4 4m-4-4 4-4"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 4-3 6-6s4-6 6-6h3m-4-4 4 4-4 4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l5-1 12-12-5-5L4 14Z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8Zm0 0v5h5M8 12h8m-8 4h6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 3h7v7m0-7L10 14m0-10H3v17h17v-7"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 3v18h17M8 16v-4m5 4V8m5 8V5"/></symbol>
+    <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 21v-9m0 3C4 15 3 10 3 6c7 0 9 3 9 7m0-2c0-6 4-8 9-8 0 6-3 9-9 9"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Zm-4 9 3 3 5-6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5"/></symbol>
+  </defs></svg>
+</body>
+</html>
