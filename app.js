@@ -2,11 +2,13 @@
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'chipprep-progress-v1';
+const CONTENT_VERSION = 'knowledge-v2';
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 let database, questions = [], questionMap, chapterMap, sectionMap;
 let records = {}, currentId, queue = [], scope = 'all', sectionFilter = 'all', statusFilter = 'all';
 let orderMode = 'sequential', revealed = false, activeTab = 'answer';
+let learningMode = 'study';
 let timerElapsed = 0, timerStarted = 0, timerRunning = false, timerInterval;
 let saveAvailable = true, toastTimeout, searchTimeout, initialState = {};
 
@@ -19,7 +21,7 @@ function toast(message) {
 
 function persist() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({schema:'chipprep-v1', records, currentId, scope, sectionFilter, statusFilter, orderMode}));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({schema:'chipprep-v1', records, currentId, scope, sectionFilter, statusFilter, orderMode, learningMode}));
     if (!saveAvailable) toast('本机自动保存已恢复');
     saveAvailable = true;
   } catch {
@@ -140,14 +142,37 @@ function renderRating() {
   $('mark-review').setAttribute('aria-pressed',String(r.status==='review'));
 }
 
+function renderLearningMode() {
+  const study=learningMode==='study';
+  document.body.dataset.learningMode=learningMode;
+  document.querySelectorAll('.learning-switch [data-learning-mode]').forEach(button=>{
+    const selected=button.dataset.learningMode===learningMode;
+    button.classList.toggle('selected',selected);
+    button.setAttribute('aria-pressed',String(selected));
+  });
+  $('learning-mode-description').textContent=study?'答案直接显示，先理解，再记忆。':'先用自己的话回答，再对照答案与讲解。';
+  $('answer-editor').hidden=study;
+  $('question-actions').hidden=study;
+  $('timer-toggle').hidden=study;
+  $('sequential-mode').innerHTML=icon('list')+(study?'顺序学习':'顺序练习');
+}
+
+function changeLearningMode(mode) {
+  if(!['study','quiz'].includes(mode)||mode===learningMode)return;
+  learningMode=mode;
+  renderQuestion();
+}
+
 function renderQuestion() {
   resetTimer();
-  revealed = false;
+  revealed = learningMode==='study';
   activeTab = 'answer';
   $('loading-state').hidden = true;
   $('answer-panel').hidden = true;
-  $('reveal-button').setAttribute('aria-expanded','false');
-  $('reveal-button').querySelector('span').textContent = '查看参考答案';
+  $('original-details').open=false;
+  $('reveal-button').setAttribute('aria-expanded',String(revealed));
+  $('reveal-button').querySelector('span').textContent = '查看精简答案与讲解';
+  renderLearningMode();
   renderNavigation();
   const q = questionMap.get(currentId);
   $('question-card').hidden = !q;
@@ -155,14 +180,13 @@ function renderQuestion() {
   $('empty-state').hidden = !!q;
   if (!q) {
     $('empty-title').textContent = scope==='starred'?'把值得再看的题，留在这里。':scope==='review'?'薄弱点，练过就会更清楚。':'没有符合筛选条件的题目';
-    $('empty-description').textContent = scope==='starred'?'点击题目右上角的「收藏」，即可加入你的专属题单。':scope==='review'?'展开答案后，点击「还需复习」，即可加入这里。':'换一个小节或掌握状态，继续开始练习。';
+    $('empty-description').textContent = scope==='starred'?'点击题目右上角的「收藏」，即可加入你的专属题单。':scope==='review'?'阅读答案后，点击「还需复习」，即可加入这里。':'换一个小节或掌握状态，继续开始练习。';
     persist();
     return;
   }
   const r = getRecord();
-  const globalIndex = questions.findIndex(x=>x.id===q.id)+1;
   const localIndex = queue.indexOf(q.id);
-  $('question-number').textContent = `QUESTION ${String(globalIndex).padStart(3,'0')}`;
+  $('question-number').textContent = '题目';
   $('question-id').textContent = q.id;
   $('section-name').textContent = `${q.sectionId}  ${sectionMap.get(q.sectionId)?.title || ''}`;
   $('question-title').textContent = q.title;
@@ -173,8 +197,14 @@ function renderQuestion() {
   $('source-link').querySelector('span').textContent = `原文第 ${q.pageStart}${q.pageEnd!==q.pageStart?`–${q.pageEnd}`:''} 页`;
   $('position-label').textContent = `第 ${localIndex+1} / ${queue.length} 题`;
   $('previous-button').disabled = localIndex<=0;
-  $('next-button').innerHTML = `${localIndex===queue.length-1?'完成本轮':'下一题'}${icon('right')}`;
+  $('next-button').textContent = localIndex===queue.length-1?'完成本轮':'下一题';
   renderRating();
+  if(revealed){
+    renderAnswer();
+    $('answer-panel').hidden=false;
+    if(!r.seen)updateRecord({seen:true});
+    renderStats();
+  }
   try { history.replaceState(null,'',`#q=${q.id}`); } catch {}
   persist();
 }
@@ -188,6 +218,9 @@ function formattedText(text) {
 function renderAnswer() {
   const q = questionMap.get(currentId);
   if (!q) return;
+  $('quick-answer').textContent=q.shortAnswer;
+  $('topic-explanation').textContent=q.explanation;
+  $('answer-reading-time').textContent=`约 ${Math.max(10,Math.ceil(q.shortAnswer.length/7/5)*5)} 秒读完`;
   document.querySelectorAll('[data-tab]').forEach(b=>{
     b.classList.toggle('selected',b.dataset.tab===activeTab);
     b.setAttribute('aria-selected',String(b.dataset.tab===activeTab));
@@ -208,11 +241,11 @@ function renderAnswer() {
 }
 
 function toggleAnswer() {
-  if (!currentId) return;
+  if (!currentId || learningMode==='study') return;
   revealed = !revealed;
   $('answer-panel').hidden = !revealed;
   $('reveal-button').setAttribute('aria-expanded',String(revealed));
-  $('reveal-button').querySelector('span').textContent = revealed?'收起参考答案':'查看参考答案';
+  $('reveal-button').querySelector('span').textContent = revealed?'收起答案与讲解':'查看精简答案与讲解';
   if (revealed) {
     pauseTimer();
     updateRecord({seen:true});
@@ -236,7 +269,7 @@ function navigateQuestion(direction) {
     pauseTimer();
     const mastered = queue.filter(id=>getRecord(id).status==='mastered').length;
     const practiced = queue.filter(id=>getRecord(id).seen).length;
-    $('complete-description').textContent = `当前题单共 ${queue.length} 题，你已练习 ${practiced} 题，自评掌握 ${mastered} 题。可以再练一轮，或回到需要复习的题目。`;
+    $('complete-description').textContent = `当前题单共 ${queue.length} 题，你已看过 ${practiced} 题，自评掌握 ${mastered} 题。可以再看一轮，或回到需要复习的题目。`;
     openDialog('complete-dialog');
     return;
   }
@@ -271,9 +304,11 @@ function openDialog(id) {
 }
 
 function renderSearch() {
-  const terms=$('library-search').value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const query=$('library-search').value.trim().toLocaleLowerCase();
+  const terms=query.split(/\s+/).filter(Boolean);
+  const exactId=/^\d+\.\d+\.\d+$/.test(query);
   const chapter=$('library-chapter').value;
-  const matches=questions.filter(q=>(chapter==='all'||q.chapterId===chapter)&&terms.every(term=>q.searchText.includes(term)));
+  const matches=questions.filter(q=>(chapter==='all'||q.chapterId===chapter)&&(exactId?q.id===query:terms.every(term=>q.searchText.includes(term))));
   $('search-result-count').textContent=`${matches.length} 道题目`;
   $('search-results').innerHTML=matches.length?matches.map(q=>{
     const r=getRecord(q.id);
@@ -293,7 +328,7 @@ function jumpToQuestion(id) {
 
 function renderRecords() {
   const values=Object.values(records);
-  $('records-summary').innerHTML=`<div><strong>${values.filter(r=>r.seen).length}</strong><span>已练习题目</span></div><div><strong>${values.filter(r=>r.status==='mastered').length}</strong><span>自评已掌握</span></div><div><strong>${values.filter(r=>r.status==='review').length}</strong><span>需要再复习</span></div>`;
+  $('records-summary').innerHTML=`<div><strong>${values.filter(r=>r.seen).length}</strong><span>已看过题目</span></div><div><strong>${values.filter(r=>r.status==='mastered').length}</strong><span>自评已掌握</span></div><div><strong>${values.filter(r=>r.status==='review').length}</strong><span>需要再复习</span></div>`;
   $('records-chapters').innerHTML=database.chapters.map(c=>{
     const chapterQs=questions.filter(q=>q.chapterId===c.id);
     const count=chapterQs.filter(q=>getRecord(q.id).status==='mastered').length;
@@ -370,7 +405,8 @@ function bindEvents() {
   $('search-launch').addEventListener('click',()=>openDialog('library-dialog'));
   $('library-nav').addEventListener('click',()=>{ $('library-search').value='';openDialog('library-dialog'); });
   $('practice-nav').addEventListener('click',()=>{window.scrollTo({top:0,behavior:'smooth'});});
-  ['records-nav','progress-button'].forEach(id=>$(id).addEventListener('click',()=>openDialog('records-dialog')));
+  document.querySelectorAll('.learning-switch [data-learning-mode]').forEach(button=>button.addEventListener('click',()=>changeLearningMode(button.dataset.learningMode)));
+  ['records-nav','progress-button','mobile-progress-button'].forEach(id=>$(id).addEventListener('click',()=>openDialog('records-dialog')));
   $('about-button').addEventListener('click',()=>openDialog('about-dialog'));
   document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
   document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
@@ -421,30 +457,40 @@ function bindEvents() {
     if(document.querySelector('dialog[open]')||e.target.closest('input,textarea,select,button,a,[contenteditable="true"]'))return;
     if(e.key==='ArrowRight'){e.preventDefault();navigateQuestion(1);}
     if(e.key==='ArrowLeft'){e.preventDefault();navigateQuestion(-1);}
-    if(e.code==='Space'){e.preventDefault();toggleAnswer();}
+    if(e.code==='Space'&&learningMode==='quiz'){e.preventDefault();toggleAnswer();}
   });
 }
 
 async function init() {
   try {
-    const response=await fetch('./questions.json');
-    if(!response.ok)throw Error('load');
-    database=await response.json();questions=database.questions;
+    const [response,answersResponse]=await Promise.all([fetch('./questions.json'),fetch(`./answers.json?v=${CONTENT_VERSION}`)]);
+    if(!response.ok||!answersResponse.ok)throw Error('load');
+    const [original,knowledge]=await Promise.all([response.json(),answersResponse.json()]);
+    database=original;questions=database.questions;
+    const answerMap=new Map(knowledge.answers.map(answer=>[answer.id,answer]));
+    if(answerMap.size!==questions.length)throw Error('incomplete answer bank');
+    for(const q of questions){
+      const answer=answerMap.get(q.id);
+      if(!answer?.shortAnswer?.trim()||!answer?.explanation?.trim())throw Error('missing answer '+q.id);
+      q.shortAnswer=answer.shortAnswer;q.explanation=answer.explanation;
+    }
     questionMap=new Map(questions.map(q=>[q.id,q]));
     chapterMap=new Map(database.chapters.map(c=>[c.id,c]));sectionMap=new Map(database.sections.map(s=>[s.id,s]));
-    questions.forEach(q=>{q.searchText=`${q.id} ${q.title} ${q.keywords.join(' ')} ${chapterMap.get(q.chapterId)?.title||''}`.toLocaleLowerCase();});
+    questions.forEach(q=>{q.searchText=`${q.id} ${q.title} ${q.keywords.join(' ')} ${q.shortAnswer} ${q.explanation} ${chapterMap.get(q.chapterId)?.title||''}`.toLocaleLowerCase();});
     readStoredState();
     scope=['all','starred','review',...database.chapters.map(c=>`chapter:${c.id}`)].includes(initialState.scope)?initialState.scope:'all';
     sectionFilter=sectionMap.has(initialState.sectionFilter)?initialState.sectionFilter:'all';
     statusFilter=['all','unpracticed','review','mastered'].includes(initialState.statusFilter)?initialState.statusFilter:'all';
     orderMode=initialState.orderMode==='random'?'random':'sequential';
+    learningMode=initialState.learningMode==='quiz'?'quiz':'study';
     const hashId=new URLSearchParams(location.hash.slice(1)).get('q');
     currentId=questionMap.has(hashId)?hashId:questionMap.has(initialState.currentId)?initialState.currentId:questions[0].id;
     if(questionMap.has(hashId)&&!filteredQuestions().some(q=>q.id===hashId)){scope='all';sectionFilter='all';statusFilter='all';}
     $('library-chapter').innerHTML='<option value="all">全部章节</option>'+database.chapters.map(c=>`<option value="${c.id}">${c.id.padStart(2,'0')} ${escapeHtml(c.title)}</option>`).join('');
+    $('editorial-sources').innerHTML=(knowledge.sources||[]).filter(source=>/^https:\/\//.test(source.url||'')).map(source=>`<li><a href="${escapeHtml(source.url)}" target="_blank" rel="noopener">${escapeHtml(source.title||source.url)}</a></li>`).join('');
     renderNavigation();renderStats();bindEvents();rebuildQueue(true);
     if(!saveAvailable)toast('浏览器存储暂不可用，建议定期导出进度');
-    if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+    if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
   } catch(error) {
     console.error('题库加载失败',error);
     $('loading-state').innerHTML='题库暂时未能加载，请检查网络后<button class="text-button" id="retry-load" style="display:inline;margin-left:6px;font-size:13px">重新加载</button>';
