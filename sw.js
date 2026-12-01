@@ -1,5 +1,5 @@
-const CACHE = 'chipprep-shell-v4-foundations';
-const SHELL = ['./','./index.html','./styles.css?v=knowledge-v4-foundations','./app.js?v=knowledge-v4-foundations','./questions.json?v=knowledge-v4-foundations','./answers.json?v=knowledge-v4-foundations','./sources/huawei-infra.html','./sources/llm-foundations.html','./assets/icon.svg','./manifest.webmanifest'];
+const CACHE = 'chipprep-shell-v5-career';
+const SHELL = ['./','./index.html','./styles.css?v=knowledge-v5-career','./app.js?v=knowledge-v5-career','./questions.json?v=knowledge-v5-career','./answers.json?v=knowledge-v5-career','./sources/huawei-infra.html','./sources/llm-foundations.html','./sources/career-focus.html','./assets/icon.svg','./manifest.webmanifest'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('chipprep-shell-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',event=>{
