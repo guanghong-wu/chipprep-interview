@@ -1,5 +1,5 @@
-const CACHE = 'chipprep-shell-v2-knowledge';
-const SHELL = ['./','./index.html','./styles.css?v=knowledge-v2','./app.js?v=knowledge-v2','./questions.json','./answers.json?v=knowledge-v2','./assets/icon.svg','./manifest.webmanifest'];
+const CACHE = 'chipprep-shell-v3-huawei';
+const SHELL = ['./','./index.html','./styles.css?v=knowledge-v3-huawei','./app.js?v=knowledge-v3-huawei','./questions.json?v=knowledge-v3-huawei','./answers.json?v=knowledge-v3-huawei','./sources/huawei-infra.html','./assets/icon.svg','./manifest.webmanifest'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('chipprep-shell-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',event=>{
