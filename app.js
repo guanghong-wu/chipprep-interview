@@ -2,7 +2,7 @@
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'chipprep-progress-v1';
-const CONTENT_VERSION = 'knowledge-v3-huawei';
+const CONTENT_VERSION = 'knowledge-v4-foundations';
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 let database, questions = [], questionMap, chapterMap, sectionMap;
@@ -189,7 +189,8 @@ function renderQuestion() {
   const localIndex = queue.indexOf(q.id);
   $('question-number').textContent = '题目';
   $('question-id').textContent = q.id;
-  $('section-name').textContent = `${q.sectionId}  ${sectionMap.get(q.sectionId)?.title || ''}${q.sourceQuestionNumber?` · 面经第 ${q.sourceQuestionNumber} 题`:''}`;
+  const questionLabel=q.topicQuestionNumber?` · 基础 Q${q.topicQuestionNumber} · ${q.isExtension?'扩展题':'原题'}`:q.sourceQuestionNumber?` · 面经第 ${q.sourceQuestionNumber} 题`:'';
+  $('section-name').textContent = `${q.sectionId}  ${sectionMap.get(q.sectionId)?.title || ''}${questionLabel}`;
   $('question-title').textContent = q.title;
   $('experience-note').hidden=q.answerType!=='experience';
   $('knowledge-tags').innerHTML = q.keywords.slice(0,5).map(k=>`<span class="knowledge-tag">${escapeHtml(k)}</span>`).join('');
@@ -197,7 +198,15 @@ function renderQuestion() {
   $('character-count').textContent = `${r.draft.length} 字`;
   $('source-link').href = q.sourceUrl || `./assets/source.pdf#page=${q.pageStart}`;
   $('source-link').querySelector('span').textContent = q.sourceLabel || `原文第 ${q.pageStart}${q.pageEnd!==q.pageStart?`–${q.pageEnd}`:''} 页`;
-  $('source-context-note').hidden=q.sourceId!=='huawei-infra-48';
+  const foundation=q.sourceId==='llm-foundations';
+  $('source-context-note').hidden=!foundation&&q.sourceId!=='huawei-infra-48';
+  $('source-context-note').textContent=foundation?(q.isExtension?'本题是结合原40题补充的扩展内容，回答依据下列技术资料整理。':'本题来自你提供的40题清单，回答与讲解依据下列技术资料整理。'):'原资料含示例经历及待修正表述，学习时以上方整理版为主；经历与收益请以自己的真实项目为准。';
+  $('original-summary').textContent=foundation?'题目来源与参考资料':'原资料完整内容与知识点';
+  document.querySelector('.answer-tabs').hidden=foundation;
+  $('tab-content').hidden=foundation;
+  const references=(q.references||[]).filter(ref=>/^https:\/\//.test(ref.url||''));
+  $('question-references').hidden=!references.length;
+  $('question-references').innerHTML=references.map(ref=>`<li><a href="${escapeHtml(ref.url)}" target="_blank" rel="noopener">${escapeHtml(ref.title)}</a></li>`).join('');
   $('extension-label').textContent=q.sourceId==='huawei-infra-48'?'原资料提醒':'原书拓展思考';
   $('position-label').textContent = `第 ${localIndex+1} / ${queue.length} 题`;
   $('previous-button').disabled = localIndex<=0;
@@ -331,15 +340,17 @@ function renderSearch() {
   const terms=query.split(/\s+/).filter(Boolean);
   const exactId=/^\d+\.\d+\.\d+$/.test(query);
   const sourceQuery=query.match(/^(?:华为\s*)?(?:ai\s*infra\s*)?面经\s*(?:第\s*)?(\d+)\s*题?$/i);
+  const foundationQuery=query.match(/^(?:(?:大模型\s*)?基础(?:知识)?\s*(?:q\s*|第\s*)?|q\s*)(\d+)\s*题?$/i);
+  const foundationNumber=foundationQuery&&foundationQuery[1];
   let chapter=$('library-chapter').value;
-  if((exactId&&questionMap.has(query)&&chapter!=='all'&&questionMap.get(query).chapterId!==chapter)||(sourceQuery&&chapter!=='all'&&chapter!=='15')){
+  if((exactId&&questionMap.has(query)&&chapter!=='all'&&questionMap.get(query).chapterId!==chapter)||(sourceQuery&&chapter!=='all'&&chapter!=='15')||(foundationNumber&&chapter!=='all'&&chapter!=='16')){
     chapter='all';$('library-chapter').value='all';
   }
-  const matches=questions.filter(q=>(chapter==='all'||q.chapterId===chapter)&&(sourceQuery?q.sourceId==='huawei-infra-48'&&q.sourceQuestionNumber===Number(sourceQuery[1]):exactId?q.id===query:terms.every(term=>q.searchText.includes(term))));
+  const matches=questions.filter(q=>(chapter==='all'||q.chapterId===chapter)&&(sourceQuery?q.sourceId==='huawei-infra-48'&&q.sourceQuestionNumber===Number(sourceQuery[1]):foundationNumber?q.sourceId==='llm-foundations'&&q.topicQuestionNumber===Number(foundationNumber):exactId?q.id===query:terms.every(term=>q.searchText.includes(term))));
   $('search-result-count').textContent=`${matches.length} 道题目`;
   $('search-results').innerHTML=matches.length?matches.map(q=>{
     const r=getRecord(q.id);
-    const source=q.sourceQuestionNumber?`面经第 ${q.sourceQuestionNumber} 题`:`原文 ${q.pageStart} 页`;
+    const source=q.topicQuestionNumber?`基础 Q${q.topicQuestionNumber} · ${q.isExtension?'扩展题':'原题'}`:q.sourceQuestionNumber?`面经第 ${q.sourceQuestionNumber} 题`:`原文 ${q.pageStart} 页`;
     return `<button class="search-result" data-question="${q.id}"><span class="result-index">${q.id}</span><span class="result-main"><span class="result-title">${escapeHtml(q.title)}</span><span class="result-subtitle" style="display:block">${escapeHtml(chapterMap.get(q.chapterId)?.title||'')} · ${source}</span></span><span class="result-status">${r.status==='mastered'?'已掌握':r.status==='review'?'待复习':r.starred?'★':''}</span></button>`;
   }).join(''):'<p class="search-empty">没有找到相关题目。<br>试试更短的关键词，或切换到全部章节。</p>';
   $('search-results').scrollTop=0;
@@ -467,7 +478,7 @@ function bindEvents() {
   $('timer-toggle').addEventListener('click',toggleTimer);
   $('library-search').addEventListener('input',()=>{clearTimeout(searchTimeout);searchTimeout=setTimeout(renderSearch,100);});
   $('library-chapter').addEventListener('change',renderSearch);
-  $('search-results').addEventListener('click',e=>{const b=e.target.closest('[data-question]');if(b)jumpToQuestion(b.dataset.question);});
+  $('search-results').addEventListener('click',e=>{const b=e.target.closest('[data-question]');if(b){const q=questionMap.get(b.dataset.question);jumpToQuestion(q.id,scope===`chapter:${q.chapterId}`?q.chapterId:null);}});
   $('related-links').addEventListener('click',e=>{const b=e.target.closest('[data-related-id]');if(b)openRelatedQuestion(b.dataset.relatedId);});
   $('export-progress').addEventListener('click',exportProgress);
   $('import-progress').addEventListener('click',()=>$('import-file').click());
@@ -509,10 +520,11 @@ async function init() {
     }
     questionMap=new Map(questions.map(q=>[q.id,q]));
     chapterMap=new Map(database.chapters.map(c=>[c.id,c]));sectionMap=new Map(database.sections.map(s=>[s.id,s]));
-    questions.forEach(q=>{q.searchText=`${q.id} ${q.title} ${q.keywords.join(' ')} ${q.shortAnswer} ${q.explanation} ${q.sourceQuestionNumber?`面经${q.sourceQuestionNumber}`:''} ${chapterMap.get(q.chapterId)?.title||''}`.toLocaleLowerCase();});
+    questions.forEach(q=>{q.searchText=`${q.id} ${q.title} ${q.keywords.join(' ')} ${q.shortAnswer} ${q.explanation} ${q.sourceQuestionNumber?`面经${q.sourceQuestionNumber}`:''} ${q.topicQuestionNumber?`基础q${q.topicQuestionNumber}`:''} ${chapterMap.get(q.chapterId)?.title||''}`.toLocaleLowerCase();});
     document.querySelectorAll('[data-question-count]').forEach(element=>{element.textContent=questions.length;});
     document.querySelectorAll('[data-chapter-count]').forEach(element=>{element.textContent=database.chapters.length;});
     $('infra-topic-count').textContent=questions.filter(q=>q.sourceId==='huawei-infra-48').length;
+    $('foundation-topic-count').textContent=questions.filter(q=>q.sourceId==='llm-foundations').length;
     readStoredState();
     scope=['all','starred','review',...database.chapters.map(c=>`chapter:${c.id}`)].includes(initialState.scope)?initialState.scope:'all';
     sectionFilter=sectionMap.has(initialState.sectionFilter)?initialState.sectionFilter:'all';

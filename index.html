@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f6f7f3">
-  <meta name="description" content="705道AI芯片与AI Infra面试题，新增华为AI Infra面经48题。每题一段快速回答与白话讲解，学知识模式直接看答案。">
-  <title>芯练 · AI芯片与AI Infra面试</title>
+  <meta name="description" content="765道AI大模型、AI Infra与芯片面试题，含大模型基础40题及20道扩展题。每题一段快速回答与白话讲解，学知识模式直接看答案。">
+  <title>芯练 · AI大模型与芯片面试</title>
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=knowledge-v3-huawei">
-  <script defer src="./app.js?v=knowledge-v3-huawei"></script>
+  <link rel="stylesheet" href="./styles.css?v=knowledge-v4-foundations">
+  <script defer src="./app.js?v=knowledge-v4-foundations"></script>
 </head>
 <body data-learning-mode="study">
   <a class="skip-link" href="#question-title">跳到当前题目</a>
   <header class="topbar">
     <div class="brand"><span class="brand-icon" aria-hidden="true">芯</span><span>芯练<span class="brand-en">CHIPPREP</span></span></div>
-    <div class="top-divider"></div><span class="product-label">AI 芯片 · AI Infra</span>
+    <div class="top-divider"></div><span class="product-label">大模型 · AI Infra · 芯片</span>
     <nav class="topnav" aria-label="主导航">
       <button class="topnav-button active" id="practice-nav">学习与练习</button>
       <button class="topnav-button" id="library-nav">题目目录</button>
@@ -29,18 +29,19 @@
   </header>
   <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="题库章节">
-    <div class="sidebar-heading"><span>我的题库</span><span class="small-pill"><span data-question-count>705</span> 题</span></div>
+    <div class="sidebar-heading"><span>我的题库</span><span class="small-pill"><span data-question-count>765</span> 题</span></div>
     <div class="scope-navigation">
-      <button class="scope-button active" data-scope="all"><svg aria-hidden="true"><use href="#i-grid"/></svg><span>全部题目</span><span class="nav-count" data-question-count>705</span></button>
+      <button class="scope-button active" data-scope="all"><svg aria-hidden="true"><use href="#i-grid"/></svg><span>全部题目</span><span class="nav-count" data-question-count>765</span></button>
+      <button class="scope-button collection-shortcut" data-scope="chapter:16"><svg aria-hidden="true"><use href="#i-sprout"/></svg><span>大模型基础与应用</span><span class="nav-count" id="foundation-topic-count">60</span></button>
       <button class="scope-button collection-shortcut" data-scope="chapter:15"><svg aria-hidden="true"><use href="#i-file"/></svg><span>华为 AI Infra 面经</span><span class="nav-count" id="infra-topic-count">48</span></button>
       <button class="scope-button" data-scope="starred"><svg aria-hidden="true"><use href="#i-star"/></svg><span>我的收藏</span><span class="nav-count" id="star-count">0</span></button>
       <button class="scope-button" data-scope="review"><svg aria-hidden="true"><use href="#i-repeat"/></svg><span>待复习</span><span class="nav-count" id="review-count">0</span></button>
     </div>
-    <div class="chapter-label">按章节练习 <span><span data-chapter-count>15</span> 个主题</span></div>
+    <div class="chapter-label">按章节练习 <span><span data-chapter-count>16</span> 个主题</span></div>
     <nav id="chapter-list" class="chapter-list" aria-label="选择章节"></nav>
     <div class="sidebar-footer">
       <div class="journey-heading"><svg aria-hidden="true"><use href="#i-sprout"/></svg><span>每天一小步，架构更清楚。</span></div>
-      <div class="journey-progress"><span id="overall-mastered">已掌握 0 / 705</span><span id="overall-percent">0%</span></div>
+      <div class="journey-progress"><span id="overall-mastered">已掌握 0 / 765</span><span id="overall-percent">0%</span></div>
       <div class="progress-track"><div id="overall-progress"></div></div>
       <button class="text-button source-button" id="about-button"><svg aria-hidden="true"><use href="#i-file"/></svg>题库来源与使用说明</button>
     </div>
@@ -51,7 +52,7 @@
       <button class="outline-button records-shortcut" id="progress-button"><svg aria-hidden="true"><use href="#i-chart"/></svg>我的进度</button>
     </div>
     <section class="stats stats-compact" aria-label="学习概况">
-      <div class="stat"><span class="stat-icon green"><svg aria-hidden="true"><use href="#i-grid"/></svg></span><div><span class="stat-label">完整题库</span><div class="stat-value"><span data-question-count>705</span> <small>题</small><span class="stat-caption">覆盖 <span data-chapter-count>15</span> 个主题</span></div></div></div>
+      <div class="stat"><span class="stat-icon green"><svg aria-hidden="true"><use href="#i-grid"/></svg></span><div><span class="stat-label">完整题库</span><div class="stat-value"><span data-question-count>765</span> <small>题</small><span class="stat-caption">覆盖 <span data-chapter-count>16</span> 个主题</span></div></div></div>
       <div class="stat"><span class="stat-icon blue"><svg aria-hidden="true"><use href="#i-eye"/></svg></span><div><span class="stat-label">已看过</span><div class="stat-value"><span id="practiced-stat">0</span> <small>题</small><span class="stat-caption" id="practiced-caption">从第一题开始</span></div></div></div>
       <div class="stat"><span class="stat-icon amber"><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><span class="stat-label">已掌握</span><div class="stat-value"><span id="mastered-stat">0</span> <small>题</small><span class="stat-caption" id="mastered-caption">慢慢积累，持续进步</span></div></div></div>
     </section>
@@ -82,9 +83,10 @@
           <div class="topic-explanation-block"><h3>这题怎么理解</h3><p id="topic-explanation"></p></div>
           <details class="related-knowledge" id="related-knowledge" hidden><summary id="related-summary">关联知识</summary><div id="related-links"></div></details>
           <details class="original-details" id="original-details">
-            <summary>原资料完整内容与知识点</summary>
+            <summary id="original-summary">原资料完整内容与知识点</summary>
             <p class="source-context-note" id="source-context-note" hidden>原资料含示例经历及待修正表述，学习时以上方整理版为主；经历与收益请以自己的真实项目为准。</p>
             <div class="answer-tabs" role="tablist" aria-label="原资料对照内容"><button class="selected" id="tab-answer" role="tab" aria-selected="true" aria-controls="tab-content" data-tab="answer">原资料答案</button><button id="tab-interpretation" role="tab" aria-selected="false" aria-controls="tab-content" tabindex="-1" data-tab="interpretation">原题解读</button><button id="tab-knowledge" role="tab" aria-selected="false" aria-controls="tab-content" tabindex="-1" data-tab="knowledge">知识点</button></div>
+            <ul id="question-references" class="question-references" hidden></ul>
             <div class="answer-content" id="tab-content" role="tabpanel" aria-labelledby="tab-answer"></div>
             <details class="extension" id="extension" hidden><summary id="extension-label">原资料补充</summary><div id="extension-content"></div></details>
             <a class="source-link" id="source-link" href="./assets/source.pdf" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-file"/></svg><span>原文第 27 页</span></a>
@@ -93,15 +95,15 @@
         </section>
       </article>
       <div class="empty-state" id="empty-state" hidden><div class="empty-icon"><svg aria-hidden="true"><use href="#i-sprout"/></svg></div><h2 id="empty-title">这里还没有题目</h2><p id="empty-description">调整筛选条件，继续开始练习。</p><button class="primary-button" id="reset-filter">查看全部题目</button></div>
-      <div class="question-navigation" id="question-navigation" hidden><button class="outline-button" id="previous-button">上一题</button><div><span id="position-label">第 1 / 705 题</span><span class="keyboard-hint">使用 ← → 切换题目</span></div><button class="next-button" id="next-button">下一题</button></div>
+      <div class="question-navigation" id="question-navigation" hidden><button class="outline-button" id="previous-button">上一题</button><div><span id="position-label">第 1 / 765 题</span><span class="keyboard-hint">使用 ← → 切换题目</span></div><button class="next-button" id="next-button">下一题</button></div>
       <p class="practice-note"><svg aria-hidden="true"><use href="#i-shield"/></svg>回答与进度仅保存在当前浏览器。换设备时，可在「练习记录」中导出 / 导入。</p>
     </section>
     <footer class="page-footer"><span>芯练 CHIPPREP</span><span>一次专注，离清晰的表达更近一步。</span></footer>
   </main>
-  <dialog id="library-dialog" class="library-dialog"><div class="dialog-heading"><div><div class="eyebrow">QUESTION LIBRARY</div><h2>找到下一道好问题</h2></div><button class="icon-button" data-close="library-dialog" aria-label="关闭题目目录"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="library-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="library-search" placeholder="搜索知识点、题号或面经题号，如 checkpoint、面经38" aria-label="搜索题目" type="search" autocomplete="off"></div><div class="library-filters"><label for="library-chapter" class="sr-only">题目目录章节</label><select id="library-chapter"><option value="all">全部章节</option></select><span id="search-result-count">705 道题目</span></div><div id="search-results" class="search-results" aria-live="polite"></div><div class="dialog-footnote">点击题目开始学习 · 支持原题号和面经编号定位</div></dialog>
+  <dialog id="library-dialog" class="library-dialog"><div class="dialog-heading"><div><div class="eyebrow">QUESTION LIBRARY</div><h2>找到下一道好问题</h2></div><button class="icon-button" data-close="library-dialog" aria-label="关闭题目目录"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="library-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="library-search" placeholder="搜索知识点或题号，如 基础Q1、面经38、16.1.1" aria-label="搜索题目" type="search" autocomplete="off"></div><div class="library-filters"><label for="library-chapter" class="sr-only">题目目录章节</label><select id="library-chapter"><option value="all">全部章节</option></select><span id="search-result-count">765 道题目</span></div><div id="search-results" class="search-results" aria-live="polite"></div><div class="dialog-footnote">点击题目开始学习 · 支持原题号、基础Q编号和面经编号定位</div></dialog>
   <dialog id="records-dialog" class="records-dialog"><div class="dialog-heading"><div><div class="eyebrow">YOUR LEARNING JOURNEY</div><h2>每一步，都算数。</h2></div><button class="icon-button" data-close="records-dialog" aria-label="关闭练习记录"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="records-summary" id="records-summary"></div><div class="records-chapters" id="records-chapters"></div><div class="data-portability"><div><strong>把进度带到另一台设备</strong><p>导出文件后，在新设备打开同一链接并导入。导入会合并记录，保留更新的内容。</p></div><div class="portability-buttons"><button class="outline-button" id="export-progress"><svg aria-hidden="true"><use href="#i-download"/></svg>导出进度</button><button class="outline-button" id="import-progress"><svg aria-hidden="true"><use href="#i-upload"/></svg>导入进度</button></div><input type="file" id="import-file" accept="application/json,.json" hidden></div></dialog>
-  <dialog id="about-dialog" class="about-dialog"><div class="dialog-heading"><h2>关于这份题库</h2><button class="icon-button" data-close="about-dialog" aria-label="关闭使用说明"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><p>共 <span data-question-count>705</span> 题：原《AI芯片架构师面试题.pdf》（署名 <strong>ibug2019</strong>）657 题，加上你提供的《华为AI Infra面试面经解析（1-48题）》48 题。面经属于学习资料，不代表华为官方公布的题库。</p><p>每题提供一段式快速回答和白话讲解。新增面经围绕协作、工程交付、训练集群、推理服务、MLOps 和安全整理，并关联原题库中的相关知识。经历题提供表达思路，请结合自己的真实项目使用。</p><p>「学知识」直接显示答案；「面试练习」先独立回答，再展开精简答案。原资料内容保留在折叠区供对照，掌握程度由你自评。</p><p>回答和进度保存在当前浏览器，换设备时可导出、导入。原有657题的题号和学习记录保持兼容。</p><details class="reference-details"><summary>参考的技术资料</summary><ul id="editorial-sources"></ul></details><div class="source-document-links"><a class="outline-button" href="./sources/huawei-infra.html" target="_blank" rel="noopener">面经48题原资料对照</a><a class="outline-button" href="./assets/source.pdf" target="_blank" rel="noopener">原题库 PDF · 986 页</a></div></dialog>
-  <dialog id="related-dialog" class="related-dialog"><div class="dialog-heading"><div><div class="eyebrow" id="related-id"></div><h2 id="related-title"></h2></div><button class="icon-button" data-close="related-dialog" aria-label="关闭关联知识"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="related-dialog-content"><h3>快速回答</h3><p id="related-answer"></p><div class="topic-explanation-block"><h3>这题怎么理解</h3><p id="related-explanation"></p></div><p class="related-return-note">关闭后继续当前面经题。</p></div></dialog>
+  <dialog id="about-dialog" class="about-dialog"><div class="dialog-heading"><h2>关于这份题库</h2><button class="icon-button" data-close="about-dialog" aria-label="关闭使用说明"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><p>共 <span data-question-count>765</span> 题：原芯片架构657题、华为 AI Infra 面经48题，加上你提供的大模型基础40题和补充扩展20题。基础专题保留原分组与Q1–Q40编号，扩展题单独标注。面经属于学习资料，不代表华为官方题库。</p><p>每题提供一段快速回答和一段白话讲解。基础专题从架构、组件、训练讲到应用、部署与评估，再补充 KV Cache、LoRA、RAG、推理服务和评测可靠性。关联知识可弹出阅读，技术来源可按题展开。经历题请结合真实项目使用。</p><p>「学知识」直接显示答案；「面试练习」先独立回答，再展开精简答案。原资料内容保留在折叠区供对照，掌握程度由你自评。</p><p>回答和进度保存在当前浏览器，换设备时可导出、导入。原有705题的题号和学习记录保持兼容。</p><details class="reference-details"><summary>参考的技术资料</summary><ul id="editorial-sources"></ul></details><div class="source-document-links"><a class="outline-button" href="./sources/llm-foundations.html" target="_blank" rel="noopener">大模型基础60题清单</a><a class="outline-button" href="./sources/huawei-infra.html" target="_blank" rel="noopener">面经48题原资料对照</a><a class="outline-button" href="./assets/source.pdf" target="_blank" rel="noopener">原题库 PDF · 986 页</a></div></dialog>
+  <dialog id="related-dialog" class="related-dialog"><div class="dialog-heading"><div><div class="eyebrow" id="related-id"></div><h2 id="related-title"></h2></div><button class="icon-button" data-close="related-dialog" aria-label="关闭关联知识"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="related-dialog-content"><h3>快速回答</h3><p id="related-answer"></p><div class="topic-explanation-block"><h3>这题怎么理解</h3><p id="related-explanation"></p></div><p class="related-return-note">关闭后继续当前题。</p></div></dialog>
   <dialog id="complete-dialog" class="complete-dialog"><div class="dialog-heading"><h2>这一轮，完成了。</h2><button class="icon-button" data-close="complete-dialog" aria-label="关闭本轮完成提示"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="completion-art" aria-hidden="true"><svg><use href="#i-check"/></svg></div><p id="complete-description"></p><button class="primary-button" id="restart-round">再练一轮</button><button class="outline-button" id="review-round">复习薄弱题目</button></dialog>
   <div class="toast" id="toast" role="status" hidden></div>
   <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
