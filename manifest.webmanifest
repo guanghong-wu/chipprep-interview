@@ -1,1 +1,19 @@
-{"name":"芯练 · AI大模型与芯片面试","short_name":"芯练","description":"793题快速回答与白话讲解，12个岗位核心专题，复用已有知识并补齐训练、算子和编码。","lang":"zh-CN","start_url":"./","scope":"./","display":"standalone","background_color":"#f6f7f3","theme_color":"#f6f7f3","icons":[{"src":"./assets/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+  "name": "芯练 · AI大模型与芯片面试",
+  "short_name": "芯练",
+  "description": "2135道AI面试练习题，百度训练加速岗位题单、全量仓库专题与详细解析。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f7f3",
+  "theme_color": "#f6f7f3",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

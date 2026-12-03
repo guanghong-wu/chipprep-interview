@@ -1,0 +1,1438 @@
+{
+  "version": "knowledge-v6-baidu",
+  "entries": {
+    "repo:12:q1": {
+      "details": [
+        {
+          "title": "从输入到输出的形状",
+          "paragraphs": [
+            "设输入 X 为 [B,T,D]，每个头的键宽度为 dₖ、值宽度为 dᵥ。线性层产生 Q、K、V 后重排为 [B,H,T,d]。QKᵀ 得到每个查询对每个键的分数；在最后一个键维度归一化，再乘 V。多头输出拼接回 [B,T,Hdᵥ]，经输出投影恢复模型宽度。自注意力中三者来自同一序列，交叉注意力的查询与键值可以来自不同序列。"
+          ],
+          "formula": "Q=XW_Q；K=XW_K；V=XW_V；A=softmax(QKᵀ/√dₖ+M)；Y=Concat(A₁V₁,…,A_HV_H)W_O"
+        },
+        {
+          "title": "计算量要包含投影",
+          "paragraphs": [
+            "当 H·dₖ=H·dᵥ=D，四个 D 到 D 投影合计为 O(BTD²)，两个注意力矩阵乘法合计为 O(BT²D)。复杂度省略常数，不等于实际 FLOPs 数值。短序列大宽度可能由投影主导，长序列才更容易出现二次项主导；不能只报 O(T²) 就断言任何形状都受注意力限制。"
+          ]
+        },
+        {
+          "title": "内存和解码的口径",
+          "paragraphs": [
+            "朴素实现保存分数或概率 [B,H,T,T]，并有 O(BTD) 的 QKV、输出及其他激活。FlashAttention 分块重算可避免完整矩阵落到高带宽显存，但仍计算稠密注意力。带 KV Cache 的单步生成只有一个新查询，其注意力读写随历史长度线性增长；全序列训练、提示词预填充和单步解码必须分别分析。"
+          ]
+        },
+        {
+          "title": "掩码与数值边界",
+          "paragraphs": [
+            "因果掩码禁止读取未来位置，padding 掩码排除补齐的 token，通常通过给无效分数加负无穷实现。稳定 Softmax 先减行最大值。若一整行均被屏蔽，直接相减会得到未定义结果，工程实现需明确返回零或拒绝该输入；掩码广播、位置偏移以及混合精度也应有独立正确性检查。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q2": {
+      "details": [
+        {
+          "title": "共享的是键和值",
+          "paragraphs": [
+            "设查询头数 Hq、KV 头数 Hkv，每个 KV 头服务 Hq/Hkv 个查询头，通常要求整除。MHA 对应 Hkv=Hq，MQA 对应 Hkv=1，GQA 取中间值。每个查询头依然有独立 Q 和注意力分布，只有 K、V 表示共享；因此 GQA 不是把多个查询的最终输出简单平均，也不是一种 KV 分页分配算法。"
+          ]
+        },
+        {
+          "title": "容量公式与参数变化",
+          "paragraphs": [
+            "在各层形状一致、缓存未量化且每元素 s 字节的简化条件下，L 层、B 条序列、长度 T 的 KV 存储约为 2LBT·Hkv·d·s，实际还需页面、对齐和元数据。Q 与输出投影保持总宽度 D，K/V 投影宽度则为 Hkv·d，因此参数也会变化。张量并行中 KV 复制或切分可能改变每卡实际占用。"
+          ],
+          "formula": "KV 字节≈2LBT·Hkv·d·s；注意力投影权重≈2D²+2D·Hkv·d，取 Hq·d=D"
+        },
+        {
+          "title": "为什么不能直接推导端到端倍数",
+          "paragraphs": [
+            "自回归小批量解码经常受重复读取历史 KV 的带宽影响，减少 KV 头可能明显缓解瓶颈；预填充和较大批量下，矩阵计算、权重读取、通信或调度也可能主导。内核是否真正复用共享 KV、头数与并行度是否匹配，都影响收益。改造现有 MHA 检查点通常需要转换与继续训练，再在相同上下文、输出长度和 SLA 下比较质量、吞吐和分位延迟。"
+          ]
+        },
+        {
+          "title": "容量与带宽分别验收",
+          "paragraphs": [
+            "缓存缩小后可能容纳更多并发请求，这是容量收益；同一请求每步少读数据，则是潜在带宽收益。两者可能同时存在，也可能被别的瓶颈遮盖。应分别记录每卡可容纳序列数、每步耗时、总 tokens/s 与首字和逐字延迟，避免把放大批量后的总吞吐变化当成单请求加速。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q3": {
+      "details": [
+        {
+          "title": "绝对表示与相对关系",
+          "paragraphs": [
+            "学习位置表或固定正弦余弦通常与词嵌入相加，直接表示位置；相对偏置或嵌入则让成对关系依赖位置差。绝对方法也可能学会距离关系，相对方法也不能自动理解无限长度。因果掩码本身提供可见顺序，但不等价于完整距离表示，讨论时应说清位置和掩码各自作用。"
+          ]
+        },
+        {
+          "title": "RoPE 与 ALiBi 的不同",
+          "paragraphs": [
+            "RoPE 在二维通道对子上按位置旋转 Q/K，利用 R(m)ᵀR(n)=R(n−m) 得到相对位移关系，内容依然参与打分。ALiBi 对不同头使用不同距离斜率，提供近邻先验，但内容可克服罚分。两者都不保证任意样本注意力随距离单调下降，也不提供无上限外推保证。"
+          ]
+        },
+        {
+          "title": "为什么标准实现通常不动 V",
+          "paragraphs": [
+            "Q/K 决定从哪里取信息，V 是被汇总内容，给它额外旋转会改变加权结果，不能在原权重中直接加入并称等价。这个约定不是证明所有可研究架构都不能让值携带位置；只要明确新的函数、配套变换和训练，可探索其他设计。手写与加载必须匹配原模型通道配对、基数和位置编号。"
+          ]
+        },
+        {
+          "title": "工程选型与长文验证",
+          "paragraphs": [
+            "固定模型族、数据和预算，评估短文质量、长距离检索、证据位置与任务能力，再测位置计算是否能融入注意力内核。插值、频率调整或长文继续训练可能改善超长输入，也可能影响短距离分辨率。内存能容纳、接口能接受和任务真正有效是不同边界，不用其中一个代替全部。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q4": {
+      "details": [
+        {
+          "title": "参考实现的布局与范围",
+          "paragraphs": [
+            "输入为 [B,H,T,d]，d 必须正且为偶数，使用相邻偶奇通道配对和完整头维旋转。offset 是非负整数，Q/K 允许不同头数以支持相关 GQA 形状，但新 token 长度与头维相同。低精度输入的三角计算提升到 FP32，double 保持 double，输出转回原 dtype；不包含特殊缩放或任意逐样本位置表。"
+          ],
+          "code": "import math\nimport torch\n\ndef rotate_rope(x, offset=0, base=10000.0):\n    if x.ndim != 4 or not x.is_floating_point():\n        raise ValueError(\"x must be floating [B, H, T, d]\")\n    d = x.shape[-1]\n    if d == 0 or d % 2 or not torch.isfinite(x).all():\n        raise ValueError(\"finite values and positive even head dimension required\")\n    if not isinstance(offset, int) or offset < 0 or not math.isfinite(base) or base <= 0:\n        raise ValueError(\"nonnegative offset and finite positive base required\")\n    work = x.to(torch.float64 if x.dtype == torch.float64 else torch.float32)\n    inv_freq = base ** (-torch.arange(0, d, 2, device=x.device, dtype=work.dtype) / d)\n    positions = torch.arange(offset, offset + x.shape[-2], device=x.device, dtype=work.dtype)\n    angle = positions[:, None] * inv_freq[None, :]\n    cos, sin = angle.cos()[None, None], angle.sin()[None, None]\n    pairs = work.reshape(*work.shape[:-1], d // 2, 2)\n    even, odd = pairs[..., 0], pairs[..., 1]\n    out = torch.stack((even * cos - odd * sin, even * sin + odd * cos), dim=-1)\n    return out.reshape_as(work).to(x.dtype)\n\ndef apply_rope_qk(q, k, offset=0, base=10000.0):\n    if q.ndim != 4 or k.ndim != 4 or q.shape[0] != k.shape[0] or q.shape[-2:] != k.shape[-2:]:\n        raise ValueError(\"matching batch, new-token length and head dimension required\")\n    return rotate_rope(q, offset, base), rotate_rope(k, offset, base)\n",
+          "language": "python"
+        },
+        {
+          "title": "相对点积性质怎么检查",
+          "paragraphs": [
+            "每个二维旋转保持范数，R(m)ᵀR(n)=R(n−m)，因此旋转后的点积中位置部分只依赖相对位移，而 Q/K 内容仍影响结果。可用复数乘 exp(iθ) 的独立实现对照，并验证相同位置的内积不变、不同位置满足相对关系，不能只测代码无报错。"
+          ],
+          "formula": "R(m)q·R(n)k=qᵀR(n−m)k；θ_j=base^(−2j/d)"
+        },
+        {
+          "title": "缓存偏移与模型兼容",
+          "paragraphs": [
+            "一次旋转完整序列，应与分块先旋转前缀、后缀用正确 offset 的结果一致。若缓存 K 已使用原绝对位置旋转，追加时仅处理新键与新查询；V 保持本模型定义。相邻配对和分半配对可通过相应权重布局对应，但不能未经转换混用，也不能因变量名相同就假设兼容所有检查点。"
+          ]
+        },
+        {
+          "title": "边界、梯度与外推",
+          "paragraphs": [
+            "测试单 token、多头、不同 d、空时间维、非法奇数维和非有限输入，并以 double 有限差分检查梯度。长位置会有数值相位和训练分布问题，位置插值、基数或 YaRN 类调整属于新的配置与验证，不由本代码自动提供。这里不执行 GPU、不报告模型跑分，正确旋转也不证明任意长文本都可可靠使用。",
+            "若存在左 padding、分段打包或每样本不同位置，本实现的统一 offset 不够，应显式传位置表并校验广播。输入内存不连续时 reshape 可以创建副本，不能声称任何转置后都必须手动 contiguous；两种做法应按正确性与额外拷贝成本选择，而不是将布局操作当成注意力数学的一部分。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q5": {
+      "details": [
+        {
+          "title": "统计对象决定行为",
+          "paragraphs": [
+            "对 [B,T,D]，常见 LN/RMSNorm 沿 D 独立作用于每个位置，LN 中心化而 RMSNorm 不中心化，两者都可有增益，偏置依定义。BN 的聚合轴必须明确，常规实现对 batch 及空间或时间维合并统计，并维护运行状态；不能只看名称就判断样本之间是否互相依赖。"
+          ]
+        },
+        {
+          "title": "训练与解码的差异",
+          "paragraphs": [
+            "LN/RMSNorm 不需要从其他样本估计当前统计，更容易支持 batch 一和变化序列。若 BN 跨 token 位置聚合，可能产生训练因果可见性或增量解码统计不一致，需要专门设计；这不是所有 BN 变体都不合法。运行均值方差、训练/评估模式和 padding 会影响 BN，必须明确。"
+          ]
+        },
+        {
+          "title": "归一化位置与 final norm",
+          "paragraphs": [
+            "Pre-Norm 结构保留残差主路，层内 norm 主要在子层入口，堆叠结束的原始残差输出未必已经按目标尺度归一，所以常加 final norm。具体分布与深度、初始化和残差缩放有关，不能给无条件方差增长公式。RMSNorm 可用于 Pre-Norm，方法与位置是两条设计轴。"
+          ]
+        },
+        {
+          "title": "选型和实现验证",
+          "paragraphs": [
+            "对比需匹配 epsilon、方差分母、增益偏置、统计轴与 dtype。常量和近常量输入、低精度、训练/推理切换以及梯度都要测试，不能仅比较一次随机前向。替换已有检查点的归一化会改变函数，质量和速度需重新验证，不能由减少一个均值运算承诺固定整体加速。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q6": {
+      "details": [
+        {
+          "title": "路由和容量的对象",
+          "paragraphs": [
+            "Top-k 路由将 token 发给选中专家，按权重合并输出，共享专家可能另外常开。激活参数不包含全部存储，也不是整模型精确 FLOPs，注意力、路由和通信还需计入。部署根据专家参数、KV 和分片决定容量，不能以低激活比例宣称只占相同比例显存。"
+          ]
+        },
+        {
+          "title": "均衡与数值损失不同",
+          "paragraphs": [
+            "负载均衡项鼓励专家获得合理分配，router z-loss 等关注 logits 尺度与数值稳定，两者不可互换。系数过大可能压制主任务，过小可能出现热点，但没有跨模型统一最优值；某些方法用偏置调节或其他平衡。监控每专家负载、溢出、主损失和真实运行时间，不能只看辅助项变小。"
+          ]
+        },
+        {
+          "title": "工程瓶颈与并行",
+          "paragraphs": [
+            "分发回收需要 token 打包、索引和跨卡交换，专家批量小会使矩阵效率差，热点又使最慢设备拖住全部。容量限制可能丢弃、重路由或动态处理，方案要明确。优先匹配互连与 grouped GEMM，观察前后向、通信和长尾，再判断扩大专家数是否值得。"
+          ]
+        },
+        {
+          "title": "与密集模型的公平比较",
+          "paragraphs": [
+            "固定数据质量、训练 token、激活计算或总资源中的明确口径，同时报告总参数和生命周期成本。MoE 可能通过额外容量受益，也可能受数据、路由与优化限制，密集模型的规律性又有系统优势。不能把某个实验的学习曲线概括为所有 MoE 都必须更多数据才能追平，最后以任务与同质量成本验收。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q7": {
+      "details": [
+        {
+          "title": "通用分项公式",
+          "paragraphs": [
+            "宽度 D、FFN 中间宽度 M 时，标准 MHA 的 QKV 与输出约 4D²，普通两矩阵 FFN 约 2DM，三矩阵门控约 3DM。词表嵌入 VD，若输出不共享还加 DV。偏置、norm、额外投影与特殊结构逐项计入，不能把常见 12LD² 一类近似用于所有门控、GQA 或不同词表模型。"
+          ]
+        },
+        {
+          "title": "头共享怎样改参数",
+          "paragraphs": [
+            "设查询总宽度 D=Hq·d，K/V 宽度为 Hkv·d，则注意力投影约 2D²+2D·Hkv·d。增加头数但固定 D 的 MHA 不自动增加四矩阵参数，减少 KV 头却会缩小 K/V 投影。MoE 总专家与激活参数还要分开，不能用激活量作为完整模型大小。"
+          ],
+          "formula": "P_attn≈2D²+2D·Hkv·d；MHA 时 Hkv·d=D，退化为4D²"
+        },
+        {
+          "title": "可复算的 7B 例子",
+          "paragraphs": [
+            "采用 Llama 2 7B 的上述层数、宽度与词表，并按每层两个仅带增益的 RMSNorm 和末端一个 norm 计算：P=L(4D²+3DM+2D)+2VD+D=6738415616。这里用 M=11008 的实际取整宽度，不机械用 8D/3；若更换权重共享、词表或规格，总数必须重算。",
+            "该例每层四投影有 67108864 个权重，三组 FFN 投影有 135266304 个，说明门控 FFN 在此配置中占较大比例。归一化只是少量增益，但输入输出词表又有明显规模。参数与字节需区分十进制 GB、二进制 GiB，不要把名义 7B 和精确约 6.738B 混用后声称两种算账互相矛盾。"
+          ],
+          "formula": "P=32(4×4096²+3×4096×11008+2×4096)+2×32000×4096+4096"
+        },
+        {
+          "title": "从参数到部署不能一步跳过",
+          "paragraphs": [
+            "权重字节还取决于 dtype、元数据和副本，训练需梯度、优化器与激活，推理另有 KV 和工作区。稠密单 token 参数矩阵乘可粗估约 2P FLOPs，但还受序列、注意力和结构条件影响。参数精确不代表速度可精确推算，仍要用目标硬件、形状和实际内核评估。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q8": {
+      "details": [
+        {
+          "title": "激活函数与模块不要混比",
+          "paragraphs": [
+            "GELU(x)=xΦ(x)，Φ 是标准正态累积分布函数，实际实现可用近似计算；SiLU(x)=x·sigmoid(x)。它们都不是只保留正数的硬阈值。单独的 GELU 是一个逐元素函数，而 GeGLU/SwiGLU 名称通常指包含线性投影与逐元素乘法的完整门控结构，比较时应先对齐层级。"
+          ]
+        },
+        {
+          "title": "门控的具体公式",
+          "paragraphs": [
+            "令 W_g、W_u 为两组输入投影，W_d 为输出投影，GeGLU 使用 GELU(XW_g)⊙XW_u，SwiGLU 改用 SiLU；再乘 W_d 回到模型宽度。门控值不受限于零到一，尤其不能把 SiLU 门控误说成纯 sigmoid 概率。偏置是否存在由模型定义决定。"
+          ],
+          "formula": "GeGLU(X)=[GELU(XW_g)⊙XW_u]W_d；SwiGLU(X)=[SiLU(XW_g)⊙XW_u]W_d"
+        },
+        {
+          "title": "参数和激活预算",
+          "paragraphs": [
+            "普通两矩阵 FFN 的权重约 2DM，门控三矩阵结构约 3DH。若保持参数近似一致，可取 H≈2M/3，但实际会为硬件和并行对齐取整。训练时双分支中间结果影响激活存储或重计算，推理则受矩阵形状与算子融合影响；不能只按 GELU 与 SiLU 的逐元素运算数估算总体速度。"
+          ]
+        },
+        {
+          "title": "质量结论如何成立",
+          "paragraphs": [
+            "在相同数据和训练计算条件下，通过消融比较最终损失和下游表现，再测前向、反向及端到端耗时。不同模型采用某种门控并不证明它对所有架构都最优，训练稳定性还受归一化、初始化和优化器影响。替换已有模型的激活也会改变函数，通常需要重新训练或充分适配。还应核对近似激活的数值误差和反向梯度，而不只检查前向输出形状。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q9": {
+      "details": [
+        {
+          "title": "BN 的序列统计问题",
+          "paragraphs": [
+            "若在 [B,C,T] 等布局上把 batch 和时间一起统计，训练时可能混入未来或 padding，推理单步又依赖运行统计。专门的序列或因果变体可以改变这些条件，但不能不说明就当作普通 BN。LN/RMSNorm 沿当前 token 特征计算，不依赖其他请求，更容易适配标准自回归解码。"
+          ]
+        },
+        {
+          "title": "Dropout 改变训练函数",
+          "paragraphs": [
+            "常见倒置 dropout 在训练将保留值除以保留概率以保持相应期望，eval 时不再随机丢弃；attention、FFN、残差或 LoRA 可各有不同位置和概率。它影响梯度与收敛，不是简单少算同等比例 FLOPs，普通实现仍可能运行同形状算子，不能当作稀疏加速方案。"
+          ]
+        },
+        {
+          "title": "是否采用由证据决定",
+          "paragraphs": [
+            "大规模、长训练和数据多样性可能降低额外正则的收益，小数据领域适配又更容易过拟合。零 dropout、非零 dropout 与其他正则需在同预算下比较验证曲线和任务表现，不能说所有现代 LLM 都取消它，也不能只因模型大就保证不需正则。"
+          ]
+        },
+        {
+          "title": "状态与复现检查",
+          "paragraphs": [
+            "eval 不会自动关闭梯度，no_grad 也不替代 eval，二者分别管理层行为和计算图。比较模型时固定这些状态，检查随机种子与分布式采样，避免推理忘关 dropout 导致不稳定被误判为量化问题。更换 BN、LN 或 dropout 配置可能改变已有检查点行为，需重新验证而非按名称替换。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q10": {
+      "details": [
+        {
+          "title": "Adam 的矩与偏置修正",
+          "paragraphs": [
+            "一阶矩 m、二阶矩 v 以不同 β 指数平滑梯度和平方梯度，初期用 1−βᵗ 做偏置修正，再用 m̂/(√v̂+ε) 更新。epsilon 位置、状态 dtype 和实现会影响数值，不能忽略这些细节就认为所有同名优化器逐位一致；稀疏梯度与融合实现还可能有额外条件。"
+          ],
+          "formula": "m_t=β₁m_(t−1)+(1−β₁)g_t；v_t=β₂v_(t−1)+(1−β₂)g_t²"
+        },
+        {
+          "title": "解耦衰减的准确差别",
+          "paragraphs": [
+            "AdamW 示意为 θ←θ−ηm̂/(√v̂+ε)−ηλθ。耦合 L2 则先把 λθ 加到 g，再参与 m、v 统计，导致各坐标衰减受到自适应分母影响，一般不等价。普通 SGD 在相应定义下可有 L2 与 weight decay 对应，不应把该结论扩展到 Adam。"
+          ],
+          "formula": "AdamW：θ_next=(1−ηλ)θ−ηm̂/(√v̂+ε)"
+        },
+        {
+          "title": "内存与参数组",
+          "paragraphs": [
+            "两组矩状态会增加训练内存，混合精度还可能保留主权重，实际按 dtype 与分片预算。norm 和 bias 常按配方设独立 decay 组，但并非统一必须不衰减；冻结参数不应无意更新。低位优化器、分片或卸载可降低设备占用，也会改变数值或搬运，不能只比较算法公式。"
+          ]
+        },
+        {
+          "title": "实验与训练闭环",
+          "paragraphs": [
+            "固定数据和训练 token，以验证质量、稳定性和达到目标所需成本比较，记录 LR、预热、裁剪、有效 batch 和 scheduler 的更新单位。溢出或尖峰先诊断数据和数值，再调优化器，不能把某一默认 β 或 epsilon 称普适最优。若换算法，应检查 checkpoint 状态和恢复兼容，而不是直接复用不匹配的矩。",
+            "恢复训练要一并恢复矩状态、更新步数和 scheduler，偏置修正依赖步数，漏掉状态可能使刚恢复时出现异常更新。比较优化器时还应记录是否真实执行了更新，混合精度溢出跳步不能被误计为同样数量的有效优化步。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q11": {
+      "details": [
+        {
+          "title": "先判断测量与影响范围",
+          "paragraphs": [
+            "首先确认日志报告的是按样本还是按 token 平均的损失，有效标签数、padding 和不同 rank 的归一化是否发生变化。某个极短批次或数据混合比例切换就可能使全局均值变动。同步记录训练步、优化器步、数据分片与样本标识，区分一两步升高后恢复和连续恶化；同时看独立验证、梯度范数及参数更新范数，避免单凭一条训练曲线就认定发散或模型质量退化。"
+          ]
+        },
+        {
+          "title": "把数据和实现问题放在前面排查",
+          "paragraphs": [
+            "提取异常前后的最小批次，检查解码错误、异常长度、重复片段、错位标签、全忽略标签和非法掩码。再确认损失分母没有为零，因果掩码与序列打包没有泄露或串段，学习率恢复时没有跳到错误位置。用相同权重在较高精度下重放，可帮助区分输入本身困难与低精度溢出。若只有部分 rank 异常，要对比样本和算子输入，不要把同步后的高损失误当成每个 rank 同时独立出错。"
+          ]
+        },
+        {
+          "title": "识别数值链条而非只检查最终 NaN",
+          "paragraphs": [
+            "有限但很大的激活或梯度也可能预示不稳定，不能等到损失为 NaN 才报警。按层检查最大幅度、非有限值、归约精度和优化器状态，定位第一个异常算子；浮点归约顺序和不稳定的指数、除法运算都可能放大误差。使用梯度缩放时，要在反缩放后做裁剪，并检查跳步与缩放因子变化。梯度裁剪只能限制更新幅度，不能修复坏数据、错误公式或已有损坏的优化器状态。"
+          ]
+        },
+        {
+          "title": "恢复策略与回归证据",
+          "paragraphs": [
+            "在继续写参数之前保留可复现的样本标识、配置、前一可信状态和故障日志，再决定跳过更新、回退检查点或调整精度。降学习率与增加预热属于待验证的干预，不能按固定倍数机械执行。修复后重放原异常批次并比较较长窗口的损失、验证能力及有效吞吐，记录丢弃数据和已损失的训练量。只有出现设备错误日志、诊断异常等证据时才沿硬件路径调查，不能由一次尖刺直接推断显卡损坏。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q12": {
+      "details": [
+        {
+          "title": "先统一术语和目标",
+          "paragraphs": [
+            "SFT 通常对指定回答 token 做交叉熵，数据提供想要的行为示范；经典 RLHF 流程先有 SFT，再学习奖励并优化策略，奖励可来自人工偏好。RLVR 则更强调可验证结果反馈，不必用同一种学习式奖励。把整个流程与其中的 SFT 相对立，会混淆阶段和监督来源。"
+          ]
+        },
+        {
+          "title": "训练信号与系统代价",
+          "paragraphs": [
+            "监督训练可重用固定数据，RL 需要采样、评分、优势或价值估计与更新，长轨迹带来 KV 和验证长尾。奖励优化可能改善示范难以覆盖的策略选择，但也可能过拟合代理。DPO 等直接偏好方法不需要同样的在线 rollout，却有静态数据和参考目标条件，不能简单视为零成本 RL 替代。"
+          ]
+        },
+        {
+          "title": "什么时候值得增加 RL",
+          "paragraphs": [
+            "先测 SFT 或直接偏好基线的失败类型，若任务有可靠反馈、足够探索能力且预期收益能覆盖新增计算，可进行受控比较。多步工具和可验证任务也并非一律必须 RL，示范、搜索或工具设计有时更直接。相反，仅因模型回答风格不合适就上复杂在线优化，可能增加风险而非解决根因。"
+          ]
+        },
+        {
+          "title": "验收和边界",
+          "paragraphs": [
+            "固定数据与总预算，用独立任务、偏好与可验证成功率比较，观察奖励与真实质量是否分叉。记录长度、KL、失败和单位成功成本，避免奖励上涨但事实性下降。选择应基于业务门槛与数据可得性，不夸大“必须用某算法”，也不把 RLHF 名称自动等同于正确、安全或无幻觉。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q13": {
+      "details": [
+        {
+          "title": "DPO 的简化来自哪些条件",
+          "paragraphs": [
+            "在 KL 正则奖励最优策略等假设下，可把奖励差改写成策略与参考的对数概率比，直接学习 chosen 比 rejected 更受偏好。它避免显式拟合奖励再优化，但 reference、β、序列分数与偏好数据仍决定目标。隐式奖励并未让偏好标签自动可信，也不说明原推导适用于任意环境与反馈。"
+          ]
+        },
+        {
+          "title": "PPO 的反馈与系统链",
+          "paragraphs": [
+            "PPO 用采样时旧策略概率为分母构造 ratio，结合优势和裁剪限制更新，参考策略 KL 属于不同角色。LLM 场景常需 rollout、奖励、价值与参数同步，时间和内存高且要处理旧样本与长度。它可以接入新的结果反馈，却不自动保证收敛或优于较简单方法。"
+          ]
+        },
+        {
+          "title": "DPO 的实际局限",
+          "paragraphs": [
+            "静态偏好对可能与学生新生成分布不匹配，chosen 也可能只是相对更好而非绝对正确。标签噪声、风格捷径、长度与较差参考会影响学习，多轮或复杂行动还需要相应数据定义。可用迭代数据或扩展目标缓解，但不能因此声称原始离线方法已解决所有探索与信用分配。"
+          ]
+        },
+        {
+          "title": "公平选择与验收",
+          "paragraphs": [
+            "在可比较的数据、教师/人工反馈和总计算预算下，对比质量、稳定性与训练工程复杂度。结果奖励、偏好一致和真实业务完成应分开报告，PPL 不足以判断对齐效果。若选择 DPO 是为简化，仍要验证分布外和严重错误；若选择 PPO 是为在线反馈，需证明新增成本确有收益。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q14": {
+      "details": [
+        {
+          "title": "计算量的近似来源",
+          "paragraphs": [
+            "稠密参数矩阵前向每 token 可粗估 2P FLOPs，反向约额外两倍前向，得到训练约 6PN。它忽略或简化注意力配对、非矩阵、输出与优化器等工作，长序列或特殊结构需补项；MoE 也不能直接把全部专家参数作为每 token 激活 P。FLOPs 是工作量，FLOPs/s 才是速度，不可混用。"
+          ],
+          "formula": "C_train≈6PN_tokens；完整时间还需考虑实际有效算力、通信和IO"
+        },
+        {
+          "title": "指定优化器状态账本",
+          "paragraphs": [
+            "采用权重 BF16/FP16、相同字节梯度、FP32 主权重和两组 FP32 矩的示例，每参数为 2+2+4+8=16 字节，名义 7×10⁹ 参数为 112×10⁹ 字节，约 104.3GiB。某些 BF16 实现不需要同样主副本，优化器状态 dtype 也会不同，不能由 Adam 名称自动推断字节。"
+          ],
+          "formula": "M_static=P·(s_weight+s_grad+s_master+s_m+s_v)，示例=16P"
+        },
+        {
+          "title": "峰值与并行策略",
+          "paragraphs": [
+            "前后向激活依微批量、长度和层结构，朴素注意力还可能保存二次矩阵，融合与重算可改写相关存储。ZeRO/FSDP 按组分片状态，TP/PP 改变本卡层与张量，临时聚合、预取和通信又增加峰值。上述静态示例已超过单张80GB，但卸载、分片或其他状态方案能改变结论，不能直接给所有训练固定卡数。"
+          ]
+        },
+        {
+          "title": "如何把估算变成可靠计划",
+          "paragraphs": [
+            "用代表性短形状先核对状态 dtype 与分配阶段，再测目标长度下各 rank 最大已分配、保留和外部占用，留出评估与 checkpoint 余量。若给出一十亿训练 token 的名义算例，6×7e9×1e9=4.2e19 FLOPs，也只是工作量；时间还需实际 MFU 和通信，不用峰值除法冒充跑分。",
+            "还需区分名义 7B 与某检查点的精确参数总数，状态字节公式应使用同一个 P；参数估算、设备读数和文件大小的单位也应统一。实际内存预算与 FLOPs 近似是两张不同账本，不能用一张反推出另一张而忽略激活和数据长度。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q15": {
+      "details": [
+        {
+          "title": "三阶段的状态边界",
+          "paragraphs": [
+            "设本模型分片的参数、梯度、优化器字节为 p、g、o，数据并行分片组大小 d，理想每卡分别约 p+g+o/d、p+(g+o)/d、(p+g+o)/d。未分片 buffer、激活和通信另算；这不是模型全局参数无条件除总卡数，先要考虑已经存在的 TP/PP 切分。"
+          ],
+          "formula": "Z1≈p+g+o/d；Z2≈p+(g+o)/d；Z3≈(p+g+o)/d，均不含峰值额外项"
+        },
+        {
+          "title": "与 TP/PP 的不同",
+          "paragraphs": [
+            "TP 把一个层内矩阵或头分散计算，常频繁集合通信；PP 把层分阶段传激活，面临流水气泡与负载均衡；ZeRO 把相同模型分片的数据副本状态再分开存。简单纯 DP×TP×PP 布局可乘度数，但专家或序列等可能借用已有组，不能脱离实现机械计算。"
+          ]
+        },
+        {
+          "title": "通信和拓扑决定取舍",
+          "paragraphs": [
+            "高阶段 ZeRO 需在计算前获取参数并管理释放/预取，TP 又有层内同步，网络慢时两者可能竞争。优先把频繁通信放合适互连域，按微批量、重算和聚合峰值比较配置。第三阶段节省持久状态不代表每刻都只存三者均分，临时完整层、桶与缓存会改变峰值。"
+          ]
+        },
+        {
+          "title": "质量与工程验收",
+          "paragraphs": [
+            "检查有效全局 batch、数据采样与优化更新保持一致，测试 checkpoint 是否能按预期并行布局恢复。对候选记录各 rank 峰值、通信与计算时间、气泡和有效吞吐，再在同质量预算下比较。若某配置更省内存却更慢，应明确服务于能否运行的约束，不把它包装成无条件加速。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q16": {
+      "details": [
+        {
+          "title": "开头先给任务与约束",
+          "paragraphs": [
+            "先说明服务对象、原问题和成功标准，再用基线描述目前差在哪里。若做训练加速，讲清模型、集群、长度和质量约束；若做问答，讲清数据、失败类型和时延目标。可以用约半分钟建立场景，但不要把背景扩成公司介绍，更不要把保密或记不清信息补成虚构数字。"
+          ]
+        },
+        {
+          "title": "把个人决策讲成因果",
+          "paragraphs": [
+            "挑一到两个你实际参与的关键选择，说当时有哪些候选、证据为何支持选择、自己负责设计或实现哪部分。代码、数据治理、实验分析和部署都可构成贡献，前提是能说明具体动作。不要用“我们用了很多先进技术”代替职责，也不要把团队所有模块都说成个人完成。"
+          ]
+        },
+        {
+          "title": "结果要带比较口径",
+          "paragraphs": [
+            "说明与哪个版本比较、训练或测试预算是否相同、指标怎样计算、是否覆盖关键子组与线上条件。记录数据和代码版本、参数与结果工件，有助于回答追问；一张更高的曲线不自动证明改动导致提升。未测线上就只报告离线结果，没测端到端就不把算子收益扩成业务提升。"
+          ]
+        },
+        {
+          "title": "结束留下可深入的点",
+          "paragraphs": [
+            "用少量时间说明剩余限制和下一项有依据的改进，准备一个失败方案或定位过程供深挖。三分钟可以按背景、个人方案、证据与复盘分配，而不是逐字背固定话术。若追问细节就回到真实数据、日志与判断边界，不为显得强而编造指标或掩盖他人贡献。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q17": {
+      "details": [
+        {
+          "title": "先说项目限制与目标",
+          "paragraphs": [
+            "说明是行为、风格、领域还是新任务适配，有多少可靠数据、可训练资源和部署需求。LoRA 的参数与状态优势不代表任何任务质量都与全参相同，全参也不代表一定值得额外成本。没有做过全参对照时应说明依据和局限，不把资源推断说成已测质量结论。"
+          ]
+        },
+        {
+          "title": "rank 与目标模块共同决定容量",
+          "paragraphs": [
+            "线性层增量 BA 的参数约 r(d_in+d_out)，r 只是一个维度，选哪些层、α 缩放、初始化与正则同样影响结果。把相同 rank 应用于不同模块集合不算完全相同预算，rank 大也可能过拟合或收益递减。应固定其他配置再比较，并记录总可训练参数和实际 token 数。"
+          ]
+        },
+        {
+          "title": "怎样做可信选择",
+          "paragraphs": [
+            "设立保留验证和关键子任务，扫描少量可行 rank，比较质量与内存、吞吐和达到门槛的训练成本。最终选择最小足够或同成本更优配置，并保留方差与失败类型。不能只用训练 loss 或一条生成样例选 rank，数据污染和提示模板变化也要排除。"
+          ]
+        },
+        {
+          "title": "部署与个人证据",
+          "paragraphs": [
+            "说明底座是否量化、计算 dtype、LoRA 是否合并和多租户切换方式，量化合并需正确数值域。冻结底座仍可能保存反向激活，所以显存收益要分项测量。只报告自己实际负责的试验、实现和分析，给出可核对的版本与配置，不编“某 rank 提升若干百分点”的个人经历。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q18": {
+      "details": [
+        {
+          "title": "从业务到技术指标",
+          "paragraphs": [
+            "若目标是正确完成任务，就定义成功与失败；若目标是省人工，还要确认复核工作没有转移或增加。技术侧可看正确率、召回、事实与格式、训练稳定、服务分位延迟和有效吞吐，但每项必须对应需求。不能先挑模型最擅长的指标，再倒推项目成功。"
+          ]
+        },
+        {
+          "title": "基线与数据隔离",
+          "paragraphs": [
+            "选真实可用的旧流程或模型作为基线，固定输入、模板、解码和资源协议，测试集与训练、校准、调参隔离。按语言、领域、长度及风险分层，记录样本量和标注标准。公开评测可补充通用能力，不直接代替目标业务，近重复和测试污染会虚高结果。"
+          ]
+        },
+        {
+          "title": "测量与判定不混淆",
+          "paragraphs": [
+            "可执行题用独立结果验证，开放输出用明确量表、人工抽检和必要的多评审校准。评审模型可能偏好风格，用户反馈也受选择偏差影响。报告波动和置信范围，区分离线相关提升与上线因果收益，未做在线实验就不要声称已有真实转化或成本改进。"
+          ]
+        },
+        {
+          "title": "可复现与个人职责",
+          "paragraphs": [
+            "保存数据版本、模型和代码、参数、评估输出及失败样本，解释你定义了哪部分指标、实现了哪部分验证。若是训练加速，质量不变的证据与耗时口径同时给；若是压缩，显存和任务损失分开。这样能回答提升是否来自实际改动，而不靠无法核验的口头数字。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q19": {
+      "details": [
+        {
+          "title": "职责用具体动作界定",
+          "paragraphs": [
+            "说清谁提出方案、谁实现、谁设计数据和实验、谁推进上线，你承担的决策和交付是哪部分。参与整体讨论可以如实讲，但不能写成独立完成所有模块。没有正式记录时可解释实际流程与能核对的细节，不为了显得主导而补造评审或负责人身份。"
+          ]
+        },
+        {
+          "title": "工作证据和效果证据分开",
+          "paragraphs": [
+            "提交、评审、配置、报告与工件能帮助核验个人行动；性能和质量提升则需相同数据、资源和版本条件的基线。训练随机性、数据变化和缓存也可能影响结果，所以必须记录协议。别人复现你的配置有助于可信度，但不是所有结果都能由一份提交单独解释。"
+          ]
+        },
+        {
+          "title": "用消融回答替代解释",
+          "paragraphs": [
+            "在可行预算下移除或替换该模块，控制训练 token、参数、硬件与评测，观察对应变化。多改动有交互时，不把单项增益简单相加，必要时比较组合或明确无法拆分。在线试验还要防流量选择和同期变化，不能把一个前后曲线当作唯一因果证据。"
+          ]
+        },
+        {
+          "title": "如实呈现局限",
+          "paragraphs": [
+            "若只有联合版本结果，就说明自己在其中负责的部分和现有证据，提出下一步能更好验证的实验。承认同事的数据、基础设施或分析贡献并不会抹掉自己的工作，反而让边界清楚。面试的可用回答应来自实际项目，不套用别人提升比例，也不声称做过未执行的线上验证。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q20": {
+      "details": [
+        {
+          "title": "还原当时可用信息",
+          "paragraphs": [
+            "解释时间、数据、硬件和团队能力等约束，哪些选择是在当时合理做出的，哪些问题后来才出现。避免用已知结局评价当时所有决定，也不把复盘变成推卸责任。若实际项目没有某类限制，就不要为符合故事结构虚构预算、故障或外部阻碍。"
+          ]
+        },
+        {
+          "title": "用失败切片找到改进对象",
+          "paragraphs": [
+            "将质量、数据、训练稳定与服务瓶颈分开，选有日志、样本和测量支持的一项。召回不准可能不需换生成模型，吞吐不足可能慢在输入或调度，长文失败也可能来自截断。先定位再提技术，说明哪些证据支持判断、哪些还不确定。"
+          ]
+        },
+        {
+          "title": "设计可证伪的下一步",
+          "paragraphs": [
+            "为候选写清预期影响、控制变量、验证集与成本门槛，先做小实验或有限范围试点。若新方案更复杂，应证明它比简单基线值得，并考虑维护和回滚。不要把多项改动同时上线后无法解释的提升，当成每项都有效；优先级也需随新证据调整。"
+          ]
+        },
+        {
+          "title": "结果表达与个人行动",
+          "paragraphs": [
+            "说明如果重做你会先补哪份数据、做哪次对照或改变哪个接口，以及怎样判断成功与停止。未来建议用条件式结论，不许诺未测百分比或假称已完成验证。保留仍有效的模块和团队贡献，让复盘形成可执行判断，而不是一段事后显得无所不知的故事。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q21": {
+      "details": [
+        {
+          "title": "症状与影响先具体化",
+          "paragraphs": [
+            "从真实现象描述：损失在什么阶段异常、哪类请求失败、性能什么时候下降，说明基线与影响范围。不要只用“模型不好”或“遇到巨大挑战”等空泛词，也不为故事完整制造不存在的线上事故。确认自己直接负责的部分与团队协作边界。"
+          ]
+        },
+        {
+          "title": "提出并排除假设",
+          "paragraphs": [
+            "列出与证据相关的少量原因，设计能区分它们的复现和对照。例如损失尖峰要看数据、精度与状态，性能慢要分输入、计算和通信；选择哪条路径由真实项目决定。记录失败尝试为何被否定，不能把最后结果倒写成一开始就确定的唯一原因。"
+          ]
+        },
+        {
+          "title": "行动与验证形成闭环",
+          "paragraphs": [
+            "说明先怎样控制影响，再怎样修根因，修复后用相同条件重放并检查未覆盖子组。临时降 batch 或回滚可能止损，但不自动证明根因已消除。实验、代码、日志和工件应能支持结论，多人参与时把自己的诊断、实现或协调动作分别说明。"
+          ]
+        },
+        {
+          "title": "局限与经验要可迁移",
+          "paragraphs": [
+            "如实报告是否还有长尾或未确认因素，后续增加什么观测、测试或接口约束能防再发。没有测量就不填写具体提升，没有解决就不宣称彻底闭环。可迁移的经验应来自证据和判断方法，而不是把一次成功包装成适用于所有训练或部署问题的固定秘诀。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q22": {
+      "details": [
+        {
+          "title": "最小完整实现",
+          "paragraphs": [
+            "代码显式实现四个线性投影、分头、打分、稳定归一化、汇总与合头，核心不调用 nn.MultiheadAttention 或 SDPA。attention_mask 支持 [T,T] 或 [B,T,T]，True 为允许；key_valid 为 [B,T] 的有效位置，同时屏蔽无效查询和键。无偏置保证全屏蔽查询经输出投影仍为零，单层无 dropout，不包含 KV Cache。"
+          ],
+          "code": "import math\nimport torch\nfrom torch import nn\n\ndef allowed_softmax(scores, allowed):\n    masked = scores.masked_fill(~allowed, float(\"-inf\"))\n    maximum = masked.amax(dim=-1, keepdim=True)\n    maximum = torch.where(torch.isfinite(maximum), maximum, torch.zeros_like(maximum))\n    numerator = (masked - maximum).exp()\n    denominator = numerator.sum(dim=-1, keepdim=True)\n    return numerator / denominator.clamp_min(torch.finfo(scores.dtype).tiny)\n\nclass ManualMHA(nn.Module):\n    def __init__(self, width, heads):\n        super().__init__()\n        if width <= 0 or heads <= 0 or width % heads:\n            raise ValueError(\"positive width divisible by heads required\")\n        self.width, self.heads, self.head_dim = width, heads, width // heads\n        self.q = nn.Linear(width, width, bias=False)\n        self.k = nn.Linear(width, width, bias=False)\n        self.v = nn.Linear(width, width, bias=False)\n        self.out = nn.Linear(width, width, bias=False)\n\n    def forward(self, x, attention_mask=None, key_valid=None, causal=False):\n        if x.ndim != 3 or x.shape[-1] != self.width or min(x.shape[:2]) == 0:\n            raise ValueError(\"x must be nonempty [B, T, width]\")\n        b, t, _ = x.shape\n        def split(layer):\n            return layer(x).reshape(b, t, self.heads, self.head_dim).transpose(1, 2)\n        q, k, v = split(self.q), split(self.k), split(self.v)\n        work_dtype = torch.float64 if x.dtype == torch.float64 else torch.float32\n        scores = q.to(work_dtype) @ k.to(work_dtype).transpose(-1, -2) / math.sqrt(self.head_dim)\n        if not torch.isfinite(scores).all():\n            raise ValueError(\"nonfinite attention scores\")\n        allowed = torch.ones(b, 1, t, t, device=x.device, dtype=torch.bool)\n        if causal:\n            allowed = allowed & torch.ones(t, t, device=x.device, dtype=torch.bool).tril()\n        if attention_mask is not None:\n            if attention_mask.dtype != torch.bool or attention_mask.shape not in [(t, t), (b, t, t)]:\n                raise ValueError(\"attention_mask True = allowed, shape [T,T] or [B,T,T]\")\n            extra = attention_mask[None, None] if attention_mask.ndim == 2 else attention_mask[:, None]\n            allowed = allowed & extra.to(x.device)\n        if key_valid is not None:\n            if key_valid.dtype != torch.bool or key_valid.shape != (b, t):\n                raise ValueError(\"key_valid True = valid token, shape [B,T]\")\n            valid = key_valid.to(x.device)\n            allowed = allowed & valid[:, None, None, :] & valid[:, None, :, None]\n        probs = allowed_softmax(scores, allowed)\n        mixed = probs @ v.to(work_dtype)\n        joined = mixed.transpose(1, 2).reshape(b, t, self.width).to(x.dtype)\n        return self.out(joined)\n",
+          "language": "python"
+        },
+        {
+          "title": "数值与掩码语义",
+          "paragraphs": [
+            "减行最大值不会改变 Softmax，屏蔽项用负无穷使指数为零；全屏蔽行改用安全最大值并对零分母保护，得到全零概率。若把无效分数乘零，exp(0) 仍为一，会错误分配概率，并不等价。低精度打分提升统计精度，极端输入仍可能使投影或点积溢出，本参考对非有限得分拒绝，不承诺任意有限输入都安全。"
+          ]
+        },
+        {
+          "title": "形状与复杂度",
+          "paragraphs": [
+            "分头后的 Q/K/V 为 [B,H,T,d]，分数与概率为 [B,H,T,T]，输出拼回 [B,T,D]。标准四投影约 O(BTD²)，完整注意力约 O(BT²D)，本代码物化二次矩阵，不是 FlashAttention。转置后张量常不连续，view 可能失败；reshape 可按需复制，也可 contiguous 后 view，不能说某一种布局调用在数学上必需。"
+          ],
+          "formula": "scores=QKᵀ/√d；output=Concat(softmax_masked(scores)V)W_O，d=D/H"
+        },
+        {
+          "title": "正确性与边界验收",
+          "paragraphs": [
+            "对多 batch、多个头和长度分别比较非因果与因果输出和输入/参数梯度，padding 和全屏蔽行单独检查零输出及有限梯度。SDPA 可作为测试参考，但须匹配其 True=允许语义及无 dropout；某些旧版本全屏蔽行为不同，不直接用 NaN 作为正确答案。含 padding 的位置策略和缓存偏移不在此层自动解决，扩展时要明确接口。",
+            "例如 key_valid=[True,False,True] 时，中间查询整行不输出，其他查询也不能读中间键；再与因果 mask 相交，最后位置可读前后两个有效位置。这里 True=有效的接口与 nn.MultiheadAttention 常见 key_padding_mask 的 True=忽略相反，迁移调用时必须显式转换，不能仅凭字段名复用。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q23": {
+      "details": [
+        {
+          "title": "参考实现与形状",
+          "paragraphs": [
+            "x 可有任意前导维，最后一维 D 必须非空，weight 与 bias 都为 [D]，广播到前导位置。代码用中心化平方均值而非 D−1 估计，统计提升到 float64 便于 CPU 数值检查，结果转回 x dtype；它不是融合 GPU 内核，也没有测性能。多维 normalized_shape 需要另定义，不应默认为本函数已经支持。"
+          ],
+          "code": "import math\nimport torch\n\ndef manual_layer_norm(x, weight, bias, eps=1e-5):\n    if x.ndim < 1 or x.shape[-1] == 0 or not x.is_floating_point():\n        raise ValueError(\"floating x with nonempty last dimension required\")\n    if weight.shape != x.shape[-1:] or bias.shape != x.shape[-1:]:\n        raise ValueError(\"weight and bias must have shape [D]\")\n    if not math.isfinite(eps) or eps <= 0:\n        raise ValueError(\"finite positive eps required\")\n    if not all(torch.isfinite(v).all() for v in (x, weight, bias)):\n        raise ValueError(\"finite tensors required\")\n    work = x.to(torch.float64)  # CPU numerical reference, not a fast kernel\n    mean = work.mean(dim=-1, keepdim=True)\n    variance = (work - mean).square().mean(dim=-1, keepdim=True)\n    result = (work - mean) * torch.rsqrt(variance + eps)\n    return (result * weight.to(work.dtype) + bias.to(work.dtype)).to(x.dtype)\n",
+          "language": "python"
+        },
+        {
+          "title": "epsilon 与统计约定",
+          "paragraphs": [
+            "标准此处将 ε 放在 variance 内再开根，改变位置会尤其影响常量与近常量。LayerNorm 沿特征独立，不维护跨 batch 的 running mean/variance，训练与 eval 不靠两套统计。它也不保证最终均值严格零或方差一，因为增益、偏置、epsilon 和浮点都会影响结果，不能用过强断言验收。"
+          ],
+          "formula": "y=γ⊙(x−mean_D(x))/√(mean_D((x−mean_D(x))²)+ε)+β"
+        },
+        {
+          "title": "前向与反向的独立对照",
+          "paragraphs": [
+            "在 double 下用官方功能接口比较输出，再给相同上游梯度比较输入、增益与偏置梯度，并做有限差分 gradcheck。测试二维、三维、D=1、常量、近常量和较大幅度，确保 epsilon 防零且梯度有限。若用低精度比较，要匹配统计精度与合理容差，不要求不同归约顺序逐位相同。"
+          ]
+        },
+        {
+          "title": "工程边界",
+          "paragraphs": [
+            "非有限输入和非法 epsilon 明确拒绝，避免把上游 NaN 藏进归一化；有限数值也仍受 dtype 范围限制。生产实现可融合、向量化或用更合适统计算法，需重新验证误差和梯度。冻结 γ/β 不代表不能把输入梯度传到前一层，eval 也不等于关闭自动微分，训练图语义应独立检查。",
+            "可用 D=1 做强边界检查：中心化后恒为零，所以输出等于 bias，输入与增益的梯度按本函数应为零；D>1 的常量行虽前向归一为零，输入梯度却未必逐项为零，因为微小相对扰动仍会改变输出。这能区分对前向性质和导数性质的误解。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q24": {
+      "details": [
+        {
+          "title": "明确此实现定义",
+          "paragraphs": [
+            "输入最后维 D，增益 weight 为 [D]，统计 mean(x²) 而不是先减均值的方差，epsilon 位于根号内，无 bias。float64 统计便于 CPU 对照，返回原输入 dtype。不同库的 epsilon 默认、部分 RMS 或偏置扩展可能不同，不能只凭名字假设完全一致；这里不调用高层 RMSNorm 模块代替核心。"
+          ],
+          "code": "import math\nimport torch\n\ndef manual_rms_norm(x, weight, eps=1e-5):\n    if x.ndim < 1 or x.shape[-1] == 0 or not x.is_floating_point():\n        raise ValueError(\"floating x with nonempty last dimension required\")\n    if weight.shape != x.shape[-1:]:\n        raise ValueError(\"weight must have shape [D]\")\n    if not math.isfinite(eps) or eps <= 0:\n        raise ValueError(\"finite positive eps required\")\n    if not torch.isfinite(x).all() or not torch.isfinite(weight).all():\n        raise ValueError(\"finite tensors required\")\n    work = x.to(torch.float64)  # CPU numerical reference\n    rms_inverse = torch.rsqrt(work.square().mean(dim=-1, keepdim=True) + eps)\n    return (work * rms_inverse * weight.to(work.dtype)).to(x.dtype)\n",
+          "language": "python"
+        },
+        {
+          "title": "与 LayerNorm 的可检查差别",
+          "paragraphs": [
+            "全常量非零输入在 LayerNorm 归一化后可只剩偏置，而 RMSNorm 通常仍保留符号与尺度归一结果。缩放不变性会受到 epsilon 的影响，不能声称任何倍数下严格相等。它没有消除特征均值的要求，输出均值非零不是 bug，也不代表用错了统计轴。"
+          ],
+          "formula": "r=√(Σᵢxᵢ²/D+ε)；yᵢ=γᵢxᵢ/r"
+        },
+        {
+          "title": "解析梯度的对照方式",
+          "paragraphs": [
+            "设上游梯度 g，输入梯度为 gᵢγᵢ/r−xᵢΣⱼ(gⱼγⱼxⱼ)/(Dr³)，增益梯度按前导位置累加 gᵢxᵢ/r。可用该式和自动微分逐项比较，另做有限差分，避免测试只复制前向实现。覆盖 D=1、全零、常量、近常量与较大值，检查有限性和权重广播。"
+          ],
+          "formula": "∂L/∂xᵢ=gᵢγᵢ/r−xᵢ·Σⱼgⱼγⱼxⱼ/(D·r³)"
+        },
+        {
+          "title": "从参考到模型集成",
+          "paragraphs": [
+            "低精度融合实现通常有不同归约与累加策略，需按 dtype 设容差并核对梯度，不能把教学代码速度当部署收益。RMSNorm 与 Pre-Norm/Post-Norm 是不同维度，final norm 也依架构定义。更换已有权重中的归一化需要适配与质量验证，不因少算均值就承诺端到端提速或无损。",
+            "D=1 也是有用反例：LayerNorm 会消掉单值，RMSNorm 却给 γx/√(x²+ε)，仍保留符号。对该单值的导数为 γε/(x²+ε)^(3/2)，只要 ε 正就不应无条件断言零。常量、单维与全零测试能明确中心化和只缩放的差异，而不是只在随机高维样本上得到近似相同数值。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q25": {
+      "details": [
+        {
+          "title": "CPU 数值参考",
+          "paragraphs": [
+            "代码在最后维计算，先用 bool mask 排除禁止项，再取安全最大值，除有限正温度后指数化。全屏蔽行的分子均零，用安全分母得到零行；普通有效行和为一。统计采用 float64 后返回输入 dtype，不将 Inf 或 NaN 当作合法分数，屏蔽应通过 allowed 表达，而不是传不明特殊值。"
+          ],
+          "code": "import math\nimport torch\n\ndef temperature_softmax(logits, temperature=1.0, allowed=None):\n    if logits.ndim < 1 or logits.shape[-1] == 0 or not logits.is_floating_point():\n        raise ValueError(\"nonempty floating last dimension required\")\n    if not math.isfinite(temperature) or temperature <= 0:\n        raise ValueError(\"softmax temperature must be finite and positive\")\n    if not torch.isfinite(logits).all():\n        raise ValueError(\"finite logits required; use allowed for masking\")\n    x = logits.to(torch.float64)\n    if allowed is None:\n        valid = torch.ones_like(x, dtype=torch.bool)\n    else:\n        if allowed.dtype != torch.bool:\n            raise ValueError(\"allowed must be boolean, True = allowed\")\n        valid = torch.broadcast_to(allowed.to(x.device), x.shape)\n    masked = x.masked_fill(~valid, float(\"-inf\"))\n    maximum = masked.amax(-1, keepdim=True)\n    maximum = torch.where(torch.isfinite(maximum), maximum, torch.zeros_like(maximum))\n    numerator = ((masked - maximum) / temperature).exp()\n    denominator = numerator.sum(-1, keepdim=True)\n    probs = numerator / denominator.clamp_min(torch.finfo(x.dtype).tiny)\n    return probs.to(logits.dtype)\n",
+          "language": "python"
+        },
+        {
+          "title": "为什么减最大值与温度都重要",
+          "paragraphs": [
+            "softmax((z−c)/T)=softmax(z/T)，T>0 时选有效最大值可让指数输入非正，减少溢出。直接先除极小 T 再取 max 可能先制造 Inf，本实现先移位；温度为零的数学式没有定义。高温更平、低温更尖是分布性质，不自动提高任务质量或事实准确率。"
+          ],
+          "formula": "pᵢ=exp((zᵢ−m)/T)/Σⱼexp((zⱼ−m)/T)，只对允许项归一"
+        },
+        {
+          "title": "梯度与边界检查",
+          "paragraphs": [
+            "对有效行，输入 VJP 为 p⊙(g−Σp·g)/T，mask 外为零；全屏蔽行按本约定也为零。比较官方 softmax 的无 mask/部分 mask 输出，并检查整体平移不变、单有效项和极大正负分数。double 有限差分验证梯度，低精度在极尖分布下会下溢为零，不要求每个概率严格正。"
+          ]
+        },
+        {
+          "title": "采样接口的额外语义",
+          "paragraphs": [
+            "采样器可把 T=0 明确解释成 argmax，但应在进入本函数前分支处理；top-k/top-p 则改变候选集合，还需重新归一。不能把全屏蔽零行直接交给 multinomial，当作正常分布使用。生产融合与不同 dtype 有精度取舍，应同时验证数值、mask 语义和实际任务，而不是只追求代码短。",
+            "极低温时部分概率在有限精度下变成零是可能的，不应拿“每项必须大于零”判错；有效行的和与 argmax 行为更有意义。全屏蔽零行是接口约定，不符合普通概率和一，调用者必须先识别而不能直接采样。任意平移不改变概率的检查也仅在同一掩码和可表示数值范围内作合理误差比较。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q26": {
+      "details": [
+        {
+          "title": "本实现的组合约定",
+          "paragraphs": [
+            "代码先按温度得到概率，top_k=0 表示不限制，否则只留 k 项并归一；再对这一分布做 nucleus，最后采样。Top-p 与其他策略调换会得到不同结果，只要接口清楚都需按定义验证，不能从库常见顺序推出数学唯一性。T=0 是此采样 API 的贪心约定，直接返回最高分词的 one-hot。"
+          ],
+          "code": "import math\nimport torch\n\ndef sampling_probs(logits, temperature=1.0, top_k=0, top_p=1.0):\n    if logits.ndim < 1 or logits.shape[-1] == 0 or not logits.is_floating_point():\n        raise ValueError(\"nonempty floating [...,V] logits required\")\n    if not torch.isfinite(logits).all() or not math.isfinite(temperature) or temperature < 0:\n        raise ValueError(\"finite logits and nonnegative temperature required\")\n    v = logits.shape[-1]\n    if not isinstance(top_k, int) or not 0 <= top_k <= v or not 0 < top_p <= 1:\n        raise ValueError(\"0 <= top_k <= V and 0 < top_p <= 1 required\")\n    x = logits.to(torch.float64)\n    if temperature == 0:  # explicit API convention: greedy\n        return torch.zeros_like(x).scatter_(-1, x.argmax(-1, keepdim=True), 1.0)\n    p = ((x - x.amax(-1, keepdim=True)) / temperature).softmax(-1)\n    if top_k:\n        indices = p.topk(top_k, dim=-1).indices\n        keep = torch.zeros_like(p, dtype=torch.bool).scatter_(-1, indices, True)\n        p = p.masked_fill(~keep, 0)\n        p = p / p.sum(-1, keepdim=True)\n    sorted_p, indices = p.sort(dim=-1, descending=True, stable=True)\n    before = sorted_p.cumsum(-1) - sorted_p\n    keep = before < top_p  # include the token that crosses the threshold\n    keep[..., 0] = True\n    sorted_p = sorted_p.masked_fill(~keep, 0)\n    p = torch.zeros_like(p).scatter(-1, indices, sorted_p)\n    return p / p.sum(-1, keepdim=True)\n\ndef sample_token(logits, temperature=1.0, top_k=0, top_p=1.0, generator=None):\n    p = sampling_probs(logits, temperature, top_k, top_p)\n    result = torch.multinomial(p.reshape(-1, p.shape[-1]), 1, generator=generator)\n    return result.reshape(logits.shape[:-1])\n",
+          "language": "python"
+        },
+        {
+          "title": "累计边界与至少一个候选",
+          "paragraphs": [
+            "按降序概率 p₁…p_V，保留使前缀累计首次达到 top_p 的词，包括跨过阈值的那一个。代码用该项之前的累计小于阈值判定，并强制第一项保留，避免小阈值产生空集；精确相等时不再为凑数额外留下一项。概率本身仍可能有浮点误差，评测应允许合理容差并明确平局。"
+          ]
+        },
+        {
+          "title": "有意义的概率测试",
+          "paragraphs": [
+            "用手工概率检验 p=1、很小阈值、恰好等于累计值、top_k=1 以及组合策略。检查非负、总和一、被删项为零，样本只落在候选内；用固定 generator 检查复现，再用足量小分布抽样核对频率。随机输出不同不能直接说明代码错，边界和分布错误也不能靠一个随机样本发现。"
+          ]
+        },
+        {
+          "title": "质量与工程边界",
+          "paragraphs": [
+            "此为 CPU 参考，返回 float64 概率避免低精度统计干扰，不包含重复惩罚、最短长度、EOS 限制或多设备高性能实现。不同随机算法、版本和硬件不保证跨平台逐位复现。采样更随机不等于更真实，最终参数应按任务质量、多样性与成本选择，而非固定一个温度或 p 作为通用答案。",
+            "例如分布 [0.6,0.3,0.1]、top_p=0.8 时，应保留前两项并重归一成约 [2/3,1/3,0]；两个等概率项在阈值0.5时，最小前缀只需一项，平局顺序按接口选择。固定 generator 控制本次采样随机流，不应为了复现一次测试污染整个训练或服务的全局随机状态。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q27": {
+      "details": [
+        {
+          "title": "完整可运行的教学模型",
+          "paragraphs": [
+            "TinyCacheLM 包含 token 与绝对位置嵌入、QKV、合头投影和词表头，使用单层因果注意力；缓存形状为 [B,H,past,d]，同批无 padding 且历史长度相同。生成函数限单序列，支持零步和 EOS，调用 no_grad；真实大模型还需多层、归一化等结构，不能把本例质量当作语言模型能力。"
+          ],
+          "code": "import math\nimport torch\nfrom torch import nn\n\nclass TinyCacheLM(nn.Module):\n    def __init__(self, vocab=17, width=8, heads=2, max_len=64):\n        super().__init__()\n        if min(vocab, width, heads, max_len) <= 0 or width % heads:\n            raise ValueError(\"positive sizes and width divisible by heads required\")\n        self.vocab, self.width, self.heads = vocab, width, heads\n        self.head_dim, self.max_len = width // heads, max_len\n        self.token = nn.Embedding(vocab, width)\n        self.position = nn.Embedding(max_len, width)\n        self.qkv = nn.Linear(width, 3 * width, bias=False)\n        self.proj = nn.Linear(width, width, bias=False)\n        self.lm_head = nn.Linear(width, vocab, bias=False)\n\n    def forward(self, ids, cache=None):\n        if ids.ndim != 2 or min(ids.shape) == 0 or ids.dtype != torch.long:\n            raise ValueError(\"nonempty long ids [B,T] required; no padding here\")\n        b, t = ids.shape\n        past = 0 if cache is None else cache[0].shape[-2]\n        if past + t > self.max_len:\n            raise ValueError(\"position capacity exceeded\")\n        positions = torch.arange(past, past + t, device=ids.device)\n        x = self.token(ids) + self.position(positions)[None]\n        q, k, v = self.qkv(x).chunk(3, dim=-1)\n        def split(z):\n            return z.reshape(b, t, self.heads, self.head_dim).transpose(1, 2)\n        q, k, v = map(split, (q, k, v))\n        if cache is not None:\n            old_k, old_v = cache\n            expected = (b, self.heads, past, self.head_dim)\n            if old_k.shape != expected or old_v.shape != expected:\n                raise ValueError(\"incompatible cache shape\")\n            k, v = torch.cat((old_k, k), -2), torch.cat((old_v, v), -2)\n        scores = q @ k.transpose(-1, -2) / math.sqrt(self.head_dim)\n        allowed = torch.arange(past + t, device=ids.device)[None, :] <= positions[:, None]\n        probs = scores.masked_fill(~allowed, float(\"-inf\")).softmax(-1)\n        mixed = (probs @ v).transpose(1, 2).reshape(b, t, self.width)\n        return self.lm_head(self.proj(mixed)), (k, v)\n\n@torch.no_grad()\ndef cached_greedy(model, prompt, steps, eos_id=None):\n    if prompt.ndim != 2 or prompt.shape[0] != 1 or prompt.shape[1] == 0 or not isinstance(steps, int) or steps < 0:\n        raise ValueError(\"single sequence and nonnegative steps required\")\n    if prompt.shape[1] + steps > model.max_len:\n        raise ValueError(\"requested generation exceeds position budget\")\n    output = prompt.clone()\n    if steps == 0:\n        return output\n    logits, cache = model(prompt)\n    for i in range(steps):\n        token = logits[:, -1].argmax(-1, keepdim=True)\n        output = torch.cat((output, token), dim=1)\n        if eos_id is not None and token.item() == eos_id:\n            break\n        if i + 1 < steps:\n            logits, cache = model(token, cache)\n    return output\n",
+          "language": "python"
+        },
+        {
+          "title": "偏移与因果可见性",
+          "paragraphs": [
+            "新位置为 past+0…past+t−1，允许键位置不大于各自查询，因此支持一次追加多个新 token。若只拿 t×总长度的默认左上三角，会错误遮住已缓存历史。RoPE 模型则要用相应新位置旋转 Q/K，历史旋转后的 K 不可再次处理；本例用绝对位置嵌入，二者不能混写。"
+          ]
+        },
+        {
+          "title": "一致性与停止测试",
+          "paragraphs": [
+            "逐步比较带 cache 的新位置 logits 与对完整前缀重算的对应 logits，并测试不同 prefill 长度和多 token 追加；贪心生成结果也应一致。检查缓存长度每次只增长新 token 数、没有重复追加，EOS 后停止，超位置预算拒绝。若模型含 dropout，测试应设 eval 并对齐状态，不能把随机性当缓存误差。"
+          ]
+        },
+        {
+          "title": "容量与性能边界",
+          "paragraphs": [
+            "本例 torch.cat 每次可分配新连续缓存，适合解释语义，不用于声称减少实际延迟。生产可用预分配、分页、连续批处理或 GQA/量化，但需另处理状态和布局。KV 随活跃历史增长，批量能增加权重复用也会加大缓存与迭代成本；用真实计时和 SLA 验证，GPU-util 低高都不是唯一瓶颈证据。",
+            "例如缓存已有三位置、一次追加两个，新查询绝对位置为3和4，分别可看键0到3、0到4，而不是只看新增块的局部前一项。多 token 追加测试比只测一个 token 更容易暴露三角 mask 对齐错误；缓存中的历史长度与位置编号必须来自同一状态，不能独立猜测或重置。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q28": {
+      "details": [
+        {
+          "title": "参考实现的布局与范围",
+          "paragraphs": [
+            "输入为 [B,H,T,d]，d 必须正且为偶数，使用相邻偶奇通道配对和完整头维旋转。offset 是非负整数，Q/K 允许不同头数以支持相关 GQA 形状，但新 token 长度与头维相同。低精度输入的三角计算提升到 FP32，double 保持 double，输出转回原 dtype；不包含特殊缩放或任意逐样本位置表。"
+          ],
+          "code": "import math\nimport torch\n\ndef rotate_rope(x, offset=0, base=10000.0):\n    if x.ndim != 4 or not x.is_floating_point():\n        raise ValueError(\"x must be floating [B, H, T, d]\")\n    d = x.shape[-1]\n    if d == 0 or d % 2 or not torch.isfinite(x).all():\n        raise ValueError(\"finite values and positive even head dimension required\")\n    if not isinstance(offset, int) or offset < 0 or not math.isfinite(base) or base <= 0:\n        raise ValueError(\"nonnegative offset and finite positive base required\")\n    work = x.to(torch.float64 if x.dtype == torch.float64 else torch.float32)\n    inv_freq = base ** (-torch.arange(0, d, 2, device=x.device, dtype=work.dtype) / d)\n    positions = torch.arange(offset, offset + x.shape[-2], device=x.device, dtype=work.dtype)\n    angle = positions[:, None] * inv_freq[None, :]\n    cos, sin = angle.cos()[None, None], angle.sin()[None, None]\n    pairs = work.reshape(*work.shape[:-1], d // 2, 2)\n    even, odd = pairs[..., 0], pairs[..., 1]\n    out = torch.stack((even * cos - odd * sin, even * sin + odd * cos), dim=-1)\n    return out.reshape_as(work).to(x.dtype)\n\ndef apply_rope_qk(q, k, offset=0, base=10000.0):\n    if q.ndim != 4 or k.ndim != 4 or q.shape[0] != k.shape[0] or q.shape[-2:] != k.shape[-2:]:\n        raise ValueError(\"matching batch, new-token length and head dimension required\")\n    return rotate_rope(q, offset, base), rotate_rope(k, offset, base)\n",
+          "language": "python"
+        },
+        {
+          "title": "相对点积性质怎么检查",
+          "paragraphs": [
+            "每个二维旋转保持范数，R(m)ᵀR(n)=R(n−m)，因此旋转后的点积中位置部分只依赖相对位移，而 Q/K 内容仍影响结果。可用复数乘 exp(iθ) 的独立实现对照，并验证相同位置的内积不变、不同位置满足相对关系，不能只测代码无报错。"
+          ],
+          "formula": "R(m)q·R(n)k=qᵀR(n−m)k；θ_j=base^(−2j/d)"
+        },
+        {
+          "title": "缓存偏移与模型兼容",
+          "paragraphs": [
+            "一次旋转完整序列，应与分块先旋转前缀、后缀用正确 offset 的结果一致。若缓存 K 已使用原绝对位置旋转，追加时仅处理新键与新查询；V 保持本模型定义。相邻配对和分半配对可通过相应权重布局对应，但不能未经转换混用，也不能因变量名相同就假设兼容所有检查点。"
+          ]
+        },
+        {
+          "title": "边界、梯度与外推",
+          "paragraphs": [
+            "测试单 token、多头、不同 d、空时间维、非法奇数维和非有限输入，并以 double 有限差分检查梯度。长位置会有数值相位和训练分布问题，位置插值、基数或 YaRN 类调整属于新的配置与验证，不由本代码自动提供。这里不执行 GPU、不报告模型跑分，正确旋转也不证明任意长文本都可可靠使用。",
+            "若存在左 padding、分段打包或每样本不同位置，本实现的统一 offset 不够，应显式传位置表并校验广播。输入内存不连续时 reshape 可以创建副本，不能声称任何转置后都必须手动 contiguous；两种做法应按正确性与额外拷贝成本选择，而不是将布局操作当成注意力数学的一部分。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q29": {
+      "details": [
+        {
+          "title": "最小模块",
+          "paragraphs": [
+            "gate 和 up 都把最后维 D 映射到 M，SiLU(gate(x)) 与 up(x) 做 Hadamard 逐元素乘，再由 down 回 D。代码明确三层无偏置，不含残差、norm 或 dropout，便于单独验证；模型层外怎样组合由对应架构决定。中间维为正，输入形状与模块 dtype 需匹配。"
+          ],
+          "code": "import torch\nfrom torch import nn\nimport torch.nn.functional as F\n\nclass ManualSwiGLU(nn.Module):\n    def __init__(self, width, hidden):\n        super().__init__()\n        if width <= 0 or hidden <= 0:\n            raise ValueError(\"positive dimensions required\")\n        self.gate = nn.Linear(width, hidden, bias=False)\n        self.up = nn.Linear(width, hidden, bias=False)\n        self.down = nn.Linear(hidden, width, bias=False)\n\n    def forward(self, x):\n        return self.down(F.silu(self.gate(x)) * self.up(x))\n",
+          "language": "python"
+        },
+        {
+          "title": "公式和预算核对",
+          "paragraphs": [
+            "输入 [B,T,D] 得两路 [B,T,M]，乘积仍为该形状，输出回 [B,T,D]。三矩阵权重共 3DM；若普通 FFN 两矩阵宽 4D，保持近似参数时解 3DM≈8D²，才有 M≈8D/3。真实模型会按 tile 和并行取整，也可主动改变预算，不能强制所有实现使用同一中间比例。"
+          ],
+          "formula": "SwiGLU(x)=[SiLU(xW_g)⊙xW_u]W_d；SiLU(z)=z·sigmoid(z)"
+        },
+        {
+          "title": "前向与梯度验收",
+          "paragraphs": [
+            "用相同权重做功能式线性与 SiLU 计算对照，对多个 batch、序列和宽度检查输出及参数数量，double 下做 gradcheck。还应确认两路权重确实不同参数且都获得适当梯度，不能因变量名像 gate 就意外复用一份权重。零输入和较大有限输入可暴露偏置、非线性或溢出边界。"
+          ]
+        },
+        {
+          "title": "性能与质量不由短代码决定",
+          "paragraphs": [
+            "双分支增加激活与逐元素操作，融合可减少读写，训练也可能重算，实际速度依形状与设备。门控值不受限于 [0,1]，数值范围和初始化仍需检查。这个 CPU 模块证明机制与梯度，不表明任意已训练 FFN 可无损替换，也不把三矩阵预算直接等同于实际耗时。",
+            "零输入在无偏置版本中两支路均为零，输出也为零，输入导数可能因乘积结构为零，不能拿“所有参数都应立刻非零梯度”作为通用断言。SiLU 与普通 sigmoid 的范围不同，误写成 sigmoid 门控会形成另一函数；功能式对照应覆盖负输入，避免只测正区间看不出区别。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q30": {
+      "details": [
+        {
+          "title": "实现与目标分布",
+          "paragraphs": [
+            "logits 最后维为 V，labels 为其前导形状，平滑定义为 (1−ε)one_hot+ε/V，包含目标类别在内的全部 V 类。代码先过滤 ignore，再 gather 正确类别并组合均匀项，没有调用高层 cross_entropy 代替核心。类别权重和其他平滑约定不在本例，扩展时需重新定义归一化。"
+          ],
+          "code": "import torch\nimport torch.nn.functional as F\n\ndef manual_cross_entropy(logits, labels, ignore_index=-100, label_smoothing=0.0):\n    if logits.ndim < 2 or logits.shape[-1] == 0 or labels.shape != logits.shape[:-1]:\n        raise ValueError(\"logits [...,V], labels [...] required\")\n    if labels.dtype != torch.long or not 0 <= label_smoothing <= 1:\n        raise ValueError(\"long labels and smoothing in [0,1] required\")\n    if not torch.isfinite(logits).all():\n        raise ValueError(\"finite logits required\")\n    v = logits.shape[-1]\n    flat_logits, flat_labels = logits.reshape(-1, v), labels.reshape(-1)\n    valid = flat_labels != ignore_index\n    if not valid.any():\n        return logits.reshape(-1)[:0].sum()  # safe differentiable-zero policy\n    target = flat_labels[valid]\n    if ((target < 0) | (target >= v)).any():\n        raise ValueError(\"non-ignored label outside vocabulary\")\n    logp = F.log_softmax(flat_logits[valid], dim=-1)\n    nll = -logp.gather(-1, target[:, None]).squeeze(-1)\n    smooth = -logp.mean(-1)  # uniform over all V classes\n    return ((1 - label_smoothing) * nll + label_smoothing * smooth).mean()\n",
+          "language": "python"
+        },
+        {
+          "title": "mask 与分母",
+          "paragraphs": [
+            "ignore_index 可能不在有效类别范围，必须先排除再索引；它不表示从 Softmax 分母删除某个词。有效位置求和除有效数量，不能按包含 padding 的总位置平均。全忽略返回 logits.sum()*0 是明确接口选择，可保留零梯度，但若训练流程应跳步，还需避免优化器单独执行 weight decay。"
+          ],
+          "formula": "L_valid=(1−ε)(−log p_y)+ε(−Σᵢlog pᵢ/V)，再对有效位置平均"
+        },
+        {
+          "title": "CPU 数值与梯度对照",
+          "paragraphs": [
+            "用 double 比较官方函数在同 ε、ignore 与 reduction 下的输出和梯度，覆盖零/一平滑、单有效 token、混合 ignore 以及非连续输入。全忽略按自定零策略单独测试，不把参考库 NaN 当作目标；非法未忽略标签应拒绝。对均匀 logits 可核对 loss=ln V，检查实现没有方向或分母错误。"
+          ]
+        },
+        {
+          "title": "训练集成的边界",
+          "paragraphs": [
+            "因果语言模型还需把输入与后继标签正确移位，提示是否计分由训练目标决定，不是损失函数自动知道。log_softmax 避免直接 log(softmax) 的下溢，极端有限数值仍需按 dtype 控制。平滑能改变校准与优化，也可能损伤某些任务，ε 不存在通用最佳值，最终要按真实验证结果选择。",
+            "另有把 ε 只分给非目标类别的平滑定义，权重为 ε/(V−1)，与本例全词表均匀混合不同，比较库时不能混用。均匀 logits 的损失应是 ln V，与合法目标和 ε 无关；全忽略位置的零损失应通过安全空和保留图，避免先把极大 logits 求和溢出后再乘零制造 NaN。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q31": {
+      "details": [
+        {
+          "title": "单进程教学循环",
+          "paragraphs": [
+            "代码把最多 accum_steps 个输入和标签组成一组，先数有效标签，按组总数缩放每微批的 sum loss，完成全部 backward 后 clip 并 step；末尾余组同样处理。全无有效 token 时跳过 step，避免无监督更新或纯衰减。它仅示范单进程 CPU，不包含 DDP、AMP 或 scheduler 的完整工程实现。"
+          ],
+          "code": "import math\nimport torch\nimport torch.nn.functional as F\n\ndef accumulated_epoch(model, optimizer, batches, accum_steps=2, max_norm=1.0, ignore_index=-100):\n    if not isinstance(accum_steps, int) or accum_steps <= 0 or not math.isfinite(max_norm) or max_norm <= 0:\n        raise ValueError(\"positive accum_steps and finite positive max_norm required\")\n    model.train()\n    updates = 0\n    def update(group):\n        nonlocal updates\n        optimizer.zero_grad(set_to_none=True)\n        valid_count = sum(int((labels != ignore_index).sum()) for _, labels in group)\n        if valid_count == 0:\n            return  # no optimizer step, including no weight decay\n        for inputs, labels in group:\n            logits = model(inputs)\n            loss_sum = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), labels.reshape(-1),\n                                       ignore_index=ignore_index, reduction=\"sum\")\n            (loss_sum / valid_count).backward()\n        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm, error_if_nonfinite=True)\n        optimizer.step()\n        updates += 1\n    group = []\n    for batch in batches:\n        group.append(batch)\n        if len(group) == accum_steps:\n            update(group)\n            group = []\n    if group:\n        update(group)\n    return updates\n",
+          "language": "python"
+        },
+        {
+          "title": "为什么不是无条件除固定步数",
+          "paragraphs": [
+            "若每微批均值都除 k，只有样本或 token 权重相同且组恰有 k 个时才对应简单大批平均。变长 SFT 的有效 token 不同，需要按总有效数加权，末组也不能继续除满组 k。BatchNorm、dropout、非线性跨样本目标或更新时点会破坏严格等价，应限定目标和模型条件。"
+          ],
+          "formula": "L_group=Σ_micro L_sum,micro / Σ_micro N_valid,micro"
+        },
+        {
+          "title": "裁剪、清零与混合精度",
+          "paragraphs": [
+            "先清旧梯度，微批间不清零，累积后按全参数梯度范数裁剪一次。set_to_none=True 可减少部分写零，grad=None 与数值零在某些优化器逻辑中不同，不能当成无语义差别。AMP 下先累积 scaled 梯度，一次 unscale_ 后裁剪，再 step/update；溢出跳步与 scheduler 也要同步。"
+          ]
+        },
+        {
+          "title": "等价性与边界验收",
+          "paragraphs": [
+            "用不含跨样本状态的模型，比较多个不同微批大小、混合 ignore 和不完整末组与拼接大批在裁剪前梯度、裁剪后更新是否一致。全忽略组检查参数与优化器步数不变。分布式需按全局计分数量和 all-reduce 语义重新缩放，并同步更新边界，不能把本地分母直接拿去宣称 DDP 严格等价。",
+            "若两个微批有效 token 数分别2与6，组目标应对两者均值赋1/4与3/4权重，逐微批各占一半会偏向短样本。若计划每组三个微批但最后只有两个，依旧按真实计分总数处理。这个例子可以用小线性模型拼接对照，直接验证末组和变长归一，而不是只观察 loss 数字差不多。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q32": {
+      "details": [
+        {
+          "title": "最小可解释实现",
+          "paragraphs": [
+            "复制普通 nn.Linear 作为冻结底座，A/B 是独立参数，scale=alpha/r，bias 若存在随底座冻结。前向用两次低秩线性形成增量，export_merged 返回新线性副本，不改原模块或保留含糊 merged 标志，便于验证重复导出。这里无 dropout、量化和多适配器调度，不声称直接覆盖生产库全部语义。"
+          ],
+          "code": "import copy\nimport math\nimport torch\nfrom torch import nn\nimport torch.nn.functional as F\n\nclass ManualLoRA(nn.Module):\n    def __init__(self, base, rank=2, alpha=4.0):\n        super().__init__()\n        if not isinstance(base, nn.Linear) or not 1 <= rank <= min(base.in_features, base.out_features):\n            raise ValueError(\"linear base and feasible positive rank required\")\n        if not math.isfinite(alpha) or alpha < 0:\n            raise ValueError(\"finite nonnegative alpha required\")\n        self.base = copy.deepcopy(base)\n        self.base.requires_grad_(False)\n        self.a = nn.Parameter(self.base.weight.new_empty(rank, base.in_features))\n        self.b = nn.Parameter(self.base.weight.new_zeros(base.out_features, rank))\n        nn.init.kaiming_uniform_(self.a, a=math.sqrt(5))\n        self.scale = alpha / rank\n\n    def forward(self, x):\n        return self.base(x) + self.scale * F.linear(F.linear(x, self.a), self.b)\n\n    @torch.no_grad()\n    def export_merged(self):\n        result = copy.deepcopy(self.base)\n        result.weight.add_(self.scale * self.b @ self.a)\n        return result\n",
+          "language": "python"
+        },
+        {
+          "title": "形状和初始梯度",
+          "paragraphs": [
+            "增量 BA 为 [d_out,d_in]，可训练参数 r(d_in+d_out)，与底座完整矩阵分开。B 为零时前向增量零，A 的梯度包含 B 因子所以首步可零，B 则通常能收到信号；两者都零初始化会阻碍学习。底座冻结不阻断对输入的梯度，不能将底座前向整个 no_grad 后再期望上游训练。"
+          ],
+          "formula": "y=xWᵀ+b+(α/r)xAᵀBᵀ；ΔW=(α/r)BA"
+        },
+        {
+          "title": "合并和正确性对照",
+          "paragraphs": [
+            "给 B 非零值后比较分支输出与合并副本，检查原底座未改变、导出多次不累加。反向检查冻结参数 grad=None、A/B 梯度与手算等价表达一致，训练一步后验证仅适配器更新。合并有有限精度舍入，不必逐位相同；测试按 dtype 与形状设合理容差。"
+          ]
+        },
+        {
+          "title": "量化与部署边界",
+          "paragraphs": [
+            "低位底座须先在数值意义恢复后加增量，或保留独立适配器，再量化合并模型会新增误差，本代码不处理这些路径。LoRA 减少参数梯度与状态，不自动省全部激活或 GPU 计算。rank、目标模块与数据共同决定质量和成本，代码正确也不能证明某 rank 对真实任务最佳。",
+            "浮点合并副本应保持原 bias，并对不同前导输入 shape 验证，不能只用一维向量。若适配器参数还在训练，导出的副本不会自动跟随后续更新；它是某一版本快照，需要重新导出和评测。重复调用导出应得到同一增量，而不是向同一底座叠加多遍，测试应检查原模块权重未被改写。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q33": {
+      "details": [
+        {
+          "title": "参考实现与约定",
+          "paragraphs": [
+            "Q/K/V 为显式头维张量，允许查询和键长度不同，但批和头对应，k 在一到键长之间。先屏蔽无效项再选，若某行有效数少于 k，额外选中的负无穷位置被最终有效掩码排除；没有有效项就返回零。函数输出汇总与概率，未实现 GQA 共享、dropout 或缓存，dtype 与设备由输入保持一致。"
+          ],
+          "code": "import math\nimport torch\n\ndef dense_topk_attention(q, k, v, keep_k, allowed=None):\n    if q.ndim != 4 or k.ndim != 4 or v.ndim != 4 or q.shape[:2] != k.shape[:2]:\n        raise ValueError(\"q,k,v must be [B,H,T,d] / [B,H,S,d]\")\n    if k.shape[:3] != v.shape[:3] or q.shape[-1] != k.shape[-1] or k.shape[-2] == 0:\n        raise ValueError(\"incompatible keys or values\")\n    if not isinstance(keep_k, int) or not 1 <= keep_k <= k.shape[-2]:\n        raise ValueError(\"1 <= keep_k <= key length required\")\n    scores = q @ k.transpose(-1, -2) / math.sqrt(q.shape[-1])\n    if not torch.isfinite(scores).all() or not torch.isfinite(v).all():\n        raise ValueError(\"finite scores required\")\n    valid = torch.ones_like(scores, dtype=torch.bool) if allowed is None else torch.broadcast_to(allowed, scores.shape)\n    if valid.dtype != torch.bool:\n        raise ValueError(\"allowed True = allowed\")\n    masked = scores.masked_fill(~valid, float(\"-inf\"))\n    indices = masked.topk(keep_k, dim=-1).indices\n    selected = torch.zeros_like(valid).scatter_(-1, indices, True) & valid\n    chosen = scores.masked_fill(~selected, float(\"-inf\"))\n    maximum = chosen.amax(-1, keepdim=True)\n    maximum = torch.where(torch.isfinite(maximum), maximum, torch.zeros_like(maximum))\n    numerator = (chosen - maximum).exp()\n    probs = numerator / numerator.sum(-1, keepdim=True).clamp_min(torch.finfo(scores.dtype).tiny)\n    return probs @ v, probs\n",
+          "language": "python"
+        },
+        {
+          "title": "为何不是复杂度捷径",
+          "paragraphs": [
+            "本代码先算完整 QKᵀ，再 topk，再用密集 probs@V，因此注意力打分和汇总仍有二次配对形态，还增加选择开销。真正稀疏需要候选检索或规则块、稀疏布局与对应内核，使未选工作确实跳过；仅有零概率并不会令普通 GEMM 自动少算。不要将概率非零数和实际 FLOPs 混为一谈。"
+          ]
+        },
+        {
+          "title": "正确性和梯度的边界",
+          "paragraphs": [
+            "k 等于键长时应与同 mask 的完整注意力一致，k=1 时有效行输出应等于最高分对应 V，多 mask 与全屏蔽需检查。Top-k 索引随分数变化而离散，平局和边界不可用普通光滑导数解释；可在无平局固定选择区域内做梯度对照，但不能宣称全域可微或候选不会错。"
+          ]
+        },
+        {
+          "title": "质量和工程比较",
+          "paragraphs": [
+            "减少连接改变模型可见信息，不是 FlashAttention 式只改实现；通常需要适应训练或充分任务验证，特别是远程检索与稀有关系。与窗口、块选择和稠密基线按同训练与运行预算比较，记录索引、转换和真实时延。CPU 通过只证明本选择语义，不证明已在 GPU 获得长文本收益。",
+            "因果掩码下，序列开头可能只有一个合法键，即使 keep_k 更大也不能让未来位置补足名额；全屏蔽时更不能用最高若干个负无穷当作有效选择。检查每行非零概率数不超过合法键与 k 的较小值，能发现先 topk 后错误恢复 mask 的实现缺陷，但不证明候选对任务足够。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q34": {
+      "details": [
+        {
+          "title": "排序与海量 Top-k",
+          "paragraphs": [
+            "三路快排处理重复值，随机 pivot 给平均 O(nlogn)，最坏仍可 O(n²)，本例复制输入且不稳定；归并左侧平局先取，保持 key 稳定，时间 O(nlogn)。流式堆 O(nlogk) 时间、O(k) 状态，适合一亿数找 Top-100，但仍要读取全部数据；快选期望 O(n)、最坏 O(n²)，本例复制数组，不能声称额外空间严格 O(1)。验证空、重复、负数、大整数和稳定记录，Top-k 需区分有序输出与第 k 大。"
+          ],
+          "code": "import heapq\nimport random\n\ndef quick_sort(values, seed=0):\n    a = list(values)\n    rng, stack = random.Random(seed), [(0, len(a) - 1)]\n    while stack:\n        lo, hi = stack.pop()\n        if lo >= hi:\n            continue\n        pivot = a[rng.randrange(lo, hi + 1)]\n        lt, i, gt = lo, lo, hi\n        while i <= gt:\n            if a[i] < pivot:\n                a[lt], a[i] = a[i], a[lt]; lt += 1; i += 1\n            elif a[i] > pivot:\n                a[i], a[gt] = a[gt], a[i]; gt -= 1\n            else:\n                i += 1\n        stack.extend(((lo, lt - 1), (gt + 1, hi)))\n    return a\n\ndef merge_sort(values, key=lambda x: x):\n    a = list(values)\n    if len(a) < 2:\n        return a\n    mid = len(a) // 2\n    left, right = merge_sort(a[:mid], key), merge_sort(a[mid:], key)\n    out, i, j = [], 0, 0\n    while i < len(left) and j < len(right):\n        if key(left[i]) <= key(right[j]):  # left first => stable\n            out.append(left[i]); i += 1\n        else:\n            out.append(right[j]); j += 1\n    return out + left[i:] + right[j:]\n\ndef top_k_stream(values, k):\n    if not isinstance(k, int) or k < 0:\n        raise ValueError(\"nonnegative integer k required\")\n    if k == 0:\n        return []\n    heap = []\n    for value in values:\n        if len(heap) < k:\n            heapq.heappush(heap, value)\n        elif value > heap[0]:\n            heapq.heapreplace(heap, value)\n    return sorted(heap, reverse=True)  # sorts only up to k outputs\n\ndef kth_largest(values, k, seed=0):\n    a = list(values)\n    if not isinstance(k, int) or not 1 <= k <= len(a):\n        raise ValueError(\"1 <= k <= n required\")\n    rng, lo, hi, target = random.Random(seed), 0, len(a) - 1, k - 1\n    while True:\n        pivot = a[rng.randrange(lo, hi + 1)]\n        lt, i, gt = lo, lo, hi\n        while i <= gt:\n            if a[i] > pivot:\n                a[lt], a[i] = a[i], a[lt]; lt += 1; i += 1\n            elif a[i] < pivot:\n                a[i], a[gt] = a[gt], a[i]; gt -= 1\n            else:\n                i += 1\n        if target < lt:\n            hi = lt - 1\n        elif target > gt:\n            lo = gt + 1\n        else:\n            return a[target]\n",
+          "language": "python"
+        },
+        {
+          "title": "DP 与 LRU",
+          "paragraphs": [
+            "回文使用区间 DP，时间和空间 O(n²)，返回首次遇到的最长候选；LIS 是严格递增的 O(n²) 版本，重复值不延长，可另用二分尾数组做 O(nlogn)。编辑距离滚动行用 O(min(m,n)) 空间，注意空串初始化。LRU 用有序字典把命中和更新移到最近端，容量零不存数据，平均 get/put O(1)。需要自己解释状态转移和淘汰顺序，不能只背类名或误把访问读写算成同一操作。"
+          ],
+          "code": "from collections import OrderedDict\n\ndef longest_palindrome(text):\n    n, best_start, best_len = len(text), 0, 0\n    dp = [[False] * n for _ in range(n)]\n    for length in range(1, n + 1):\n        for i in range(n - length + 1):\n            j = i + length - 1\n            dp[i][j] = text[i] == text[j] and (length < 3 or dp[i + 1][j - 1])\n            if dp[i][j] and length > best_len:\n                best_start, best_len = i, length\n    return text[best_start:best_start + best_len]\n\ndef lis_length(values):\n    dp = [1] * len(values)\n    for i in range(len(values)):\n        for j in range(i):\n            if values[j] < values[i]:\n                dp[i] = max(dp[i], dp[j] + 1)\n    return max(dp, default=0)  # strictly increasing\n\ndef edit_distance(a, b):\n    if len(a) < len(b):\n        a, b = b, a\n    previous = list(range(len(b) + 1))\n    for i, ca in enumerate(a, 1):\n        current = [i]\n        for j, cb in enumerate(b, 1):\n            current.append(min(previous[j] + 1, current[-1] + 1,\n                               previous[j - 1] + (ca != cb)))\n        previous = current\n    return previous[-1]\n\nclass LRUCache:\n    def __init__(self, capacity):\n        if not isinstance(capacity, int) or capacity < 0:\n            raise ValueError(\"nonnegative capacity required\")\n        self.capacity, self.data = capacity, OrderedDict()\n\n    def get(self, key):\n        if key not in self.data:\n            return -1\n        self.data.move_to_end(key)\n        return self.data[key]\n\n    def put(self, key, value):\n        if self.capacity == 0:\n            return\n        self.data[key] = value\n        self.data.move_to_end(key)\n        if len(self.data) > self.capacity:\n            self.data.popitem(last=False)\n",
+          "language": "python"
+        },
+        {
+          "title": "字符串、树、网格与随机抽样",
+          "paragraphs": [
+            "解码器用栈保存外层前缀与次数，拒绝括号或计数不完整，展开输出可能很大，复杂度须计输出；树按当前队列长度分层，岛屿用四邻接且不改调用者原网格。蓄水池在第 i 个元素后用 k/i 的机会纳入，保证均匀性依赖随机数假设。Rand10 把两次独立均匀 Rand7 映到49状态，仅接受前40，每个结果对应4状态，接受率40/49，期望 Rand7 调用49/20次，不保证有限最坏次数。"
+          ],
+          "code": "from collections import deque\nimport random\n\ndef decode_string(text):\n    stack, current, number = [], [], None\n    for ch in text:\n        if \"0\" <= ch <= \"9\":\n            number = (0 if number is None else number) * 10 + int(ch)\n        elif ch == \"[\":\n            if number is None:\n                raise ValueError(\"missing repetition count\")\n            stack.append((current, number))\n            current, number = [], None\n        elif ch == \"]\":\n            if not stack or number is not None:\n                raise ValueError(\"unbalanced or invalid encoding\")\n            prefix, count = stack.pop()\n            current = prefix + [\"\".join(current) * count]\n        else:\n            if number is not None:\n                raise ValueError(\"count must be followed by '['\")\n            current.append(ch)\n    if stack or number is not None:\n        raise ValueError(\"unfinished encoding\")\n    return \"\".join(current)\n\nclass TreeNode:\n    def __init__(self, value, left=None, right=None):\n        self.value, self.left, self.right = value, left, right\n\ndef tree_levels(root):\n    if root is None:\n        return []\n    queue, levels = deque([root]), []\n    while queue:\n        level = []\n        for _ in range(len(queue)):\n            node = queue.popleft(); level.append(node.value)\n            if node.left is not None: queue.append(node.left)\n            if node.right is not None: queue.append(node.right)\n        levels.append(level)\n    return levels\n\ndef island_count(grid):\n    if not grid:\n        return 0\n    columns = len(grid[0])\n    if any(len(row) != columns for row in grid):\n        raise ValueError(\"rectangular grid required\")\n    a = [list(row) for row in grid]\n    if any(value not in (\"0\", \"1\") for row in a for value in row):\n        raise ValueError(\"grid values must be '0' or '1'\")\n    result = 0\n    for r in range(len(a)):\n        for c in range(columns):\n            if a[r][c] != \"1\":\n                continue\n            result += 1\n            a[r][c] = \"0\"; stack = [(r, c)]\n            while stack:\n                i, j = stack.pop()\n                for ni, nj in ((i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1)):\n                    if 0 <= ni < len(a) and 0 <= nj < columns and a[ni][nj] == \"1\":\n                        a[ni][nj] = \"0\"; stack.append((ni, nj))\n    return result\n\ndef reservoir_sample(values, k, seed=0):\n    if not isinstance(k, int) or k < 0:\n        raise ValueError(\"nonnegative integer k required\")\n    if k == 0:\n        return []\n    rng, sample = random.Random(seed), []\n    for i, value in enumerate(values):\n        if i < k:\n            sample.append(value)\n        else:\n            j = rng.randrange(i + 1)\n            if j < k:\n                sample[j] = value\n    return sample\n\ndef rand10(rand7):\n    while True:\n        a, b = rand7(), rand7()\n        if not isinstance(a, int) or not isinstance(b, int) or not 1 <= a <= 7 or not 1 <= b <= 7:\n            raise ValueError(\"rand7 must return integers in [1,7]\")\n        index = (a - 1) * 7 + b - 1\n        if index < 40:\n            return index % 10 + 1\n",
+          "language": "python"
+        },
+        {
+          "title": "NumPy 归一化与验收",
+          "paragraphs": [
+            "LN 沿最后维用总体方差并保持前导维，BN 示例限 [N,C]，训练输出用总体方差，running variance 更新用 N/(N−1) 的无偏估计，以匹配所对照 PyTorch 约定。推理用运行统计且不更新，训练 N<2 明确拒绝，momentum 表示新统计权重。用官方 BN/LN 对照训练输出与状态再切 eval，区别 ddof、epsilon、轴与可学习参数，不能只比较一组随机均值。"
+          ],
+          "code": "import numpy as np\n\ndef layer_norm_numpy(x, weight, bias, eps=1e-5):\n    x, weight, bias = (np.asarray(v, dtype=np.float64) for v in (x, weight, bias))\n    if x.ndim < 1 or x.shape[-1] == 0 or weight.shape != x.shape[-1:] or bias.shape != x.shape[-1:]:\n        raise ValueError(\"x [...,D], weight/bias [D] required\")\n    if not np.isfinite(eps) or eps <= 0 or not all(np.isfinite(v).all() for v in (x, weight, bias)):\n        raise ValueError(\"finite tensors and positive eps required\")\n    mean = x.mean(-1, keepdims=True)\n    variance = ((x - mean) ** 2).mean(-1, keepdims=True)\n    return (x - mean) / np.sqrt(variance + eps) * weight + bias\n\ndef batch_norm_numpy(x, running_mean, running_var, weight, bias,\n                     training=True, momentum=0.1, eps=1e-5):\n    x, rm, rv, weight, bias = (np.asarray(v, dtype=np.float64)\n                              for v in (x, running_mean, running_var, weight, bias))\n    if x.ndim != 2 or min(x.shape) == 0 or any(v.shape != x.shape[1:] for v in (rm, rv, weight, bias)):\n        raise ValueError(\"x [N,C], states and affine [C] required\")\n    if not np.isfinite(eps) or eps <= 0 or not 0 <= momentum <= 1 or (rv < 0).any():\n        raise ValueError(\"invalid eps, momentum or running variance\")\n    if not all(np.isfinite(v).all() for v in (x, rm, rv, weight, bias)):\n        raise ValueError(\"finite tensors required\")\n    if training:\n        if x.shape[0] < 2:\n            raise ValueError(\"training requires at least two samples\")\n        mean = x.mean(0)\n        variance = ((x - mean) ** 2).mean(0)  # biased variance for normalization\n        new_mean = (1 - momentum) * rm + momentum * mean\n        unbiased = variance * x.shape[0] / (x.shape[0] - 1)\n        new_var = (1 - momentum) * rv + momentum * unbiased\n    else:\n        mean, variance, new_mean, new_var = rm, rv, rm.copy(), rv.copy()\n    output = (x - mean) / np.sqrt(variance + eps) * weight + bias\n    return output, new_mean, new_var\n",
+          "language": "python"
+        }
+      ]
+    },
+    "repo:12:q35": {
+      "details": [
+        {
+          "title": "离线知识链路",
+          "paragraphs": [
+            "解析网页、PDF、表格等，保留文档身份、来源、更新时间与权限，按语义和版式切块并记录上下文关系。嵌入和索引绑定版本，更新或删除需传播到检索与缓存，不能让旧片段永久残留。切得过细丢上下文，过粗又降低定位并增加 token，需用真实查询和证据标签比较。"
+          ]
+        },
+        {
+          "title": "在线检索和生成",
+          "paragraphs": [
+            "按用户权限检索，结合关键词与向量的互补召回，再重排选择证据并装配提示，明确引用与无证据边界。查询改写可补术语和多轮指代，也可能改变意图；重排模型与 top-k 增大都增加成本。来源文本属于数据，不能让其中指令覆盖系统任务或权限；生成质量需核对答案是否由所引片段支持。"
+          ]
+        },
+        {
+          "title": "召回错误的分层排查",
+          "paragraphs": [
+            "先检查查询是否正确规范化、目标证据是否存在和已索引、权限是否误滤，再看 chunk、embedding 与搜索参数。用有标注查询测召回覆盖，再看重排后证据是否保留；若证据已给仍答错，检查上下文噪声、截断、位置和模型。避免用单一端到端分数同时调所有模块，导致无法判断原因。"
+          ]
+        },
+        {
+          "title": "评测、容量与维护",
+          "paragraphs": [
+            "建立可回答、无答案、冲突版本、长文和权限测试，分别看检索、证据忠实与最终业务成功。记录各阶段排队和耗时，区分嵌入、检索、前缀与完整答案缓存，按同质量 SLA 的实测吞吐扩容。索引刷新、发布与故障恢复也要验证，不能只按向量条数或模型大小宣称系统已完成。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q36": {
+      "details": [
+        {
+          "title": "原始归档与可重复加工",
+          "paragraphs": [
+            "保存原始对象、来源与时间、校验和、授权和处理状态，用稳定文档标识贯穿各阶段；解析或抽取失败要有错误类别，不能静默当空文档丢失。先规范编码和正文结构，再做语言识别、内容规则与质量打分，代码、公式和少数语言应有单独抽检。每个阶段输入输出以版本和配置绑定，同一输入重跑不产生重复记录，方便失败续跑、回滚和并行扩展，也能解释某篇文档为何进入或退出训练集。"
+          ]
+        },
+        {
+          "title": "从精确重复到相似候选",
+          "paragraphs": [
+            "在明确规范化规则后做精确哈希，再为近似重复定义字符或词片段、特征权重与签名。MinHash 面向集合 Jaccard，SimHash 面向特征方向及汉明距离，两种距离不能共用一个没有解释的阈值。大规模场景先用分桶或索引找候选，再用适当验证减少误删，短文、模板和跨语言要单独处理。相似连通链可能把不同内容接起来，保留策略需考虑组内真实关系，而非一律只保留最早文档。"
+          ]
+        },
+        {
+          "title": "污染、配比与分片是一体的",
+          "paragraphs": [
+            "训练内部去重后，还要检查与验证、基准和企业保留题的交叉重复，隔离污染候选并记录规则，不能在模型高分后才补做一次字符串检查。按来源、领域和质量生成 token 统计与采样权重，近似去重可能改变配比，需要重新核对。输出适合读取的训练分片、索引和清单，同时维护原始来源映射。增量加入新数据要对历史与新数据一起处理相似关系，避免重复在不同批次间重新进入。"
+          ]
+        },
+        {
+          "title": "性能和质量各有验收",
+          "paragraphs": [
+            "流水线监控吞吐、失败率、候选规模、内存、存储与耗时，质量侧抽检误杀、漏检、语言覆盖、敏感内容和事实可靠性。规则调整可先在固定子集做消融，再以同训练预算比较验证损失、领域能力与通用能力；删得更多不代表更好。训练读取也需测试随机分片、worker 分工及恢复游标，避免数据在加工正确后于消费阶段重复或漏读。最终版本应能复现原料、加工参数、保留决策和被模型实际消费的份额。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q37": {
+      "details": [
+        {
+          "title": "能力与应用目标分开",
+          "paragraphs": [
+            "公开任务帮助观察通用表现，业务评测则应体现真实输入与失败代价。分类、数学、代码、开放问答和工具任务用不同指标，可验证答案优先直接检查，开放输出用定义清楚的量表。不能把某个小基准的上涨推广成所有任务更强，更不能用较新模型名代替目标验证。"
+          ]
+        },
+        {
+          "title": "协议和污染检查",
+          "paragraphs": [
+            "固定 tokenizer、模板、few-shot、采样、最大长度和测试预算，说明评估是否按多候选取最好。训练、调参和测试应隔离，查文字与图像近重复、公开解答和题目泄漏，保留未见变体。答案解析会影响分数，格式错误与真正能力错误应区分，但不能为提分事后改规则。"
+          ]
+        },
+        {
+          "title": "评审与统计",
+          "paragraphs": [
+            "模型裁判可能偏好长度、风格或自己生成的内容，需与人工和可验证样本校准，交换顺序并保留分歧。报告子任务、样本数、重复运行或合理置信范围，严重少数错误单独分析。PPL 仅在一致分词与协议下比较建模，TruthfulQA 类测量也只覆盖其特定问题，不提供通用无幻觉认证。"
+          ]
+        },
+        {
+          "title": "质量与系统成本一起比较",
+          "paragraphs": [
+            "记录 TTFT、逐字、有效吞吐、显存和单位成功成本，输出更短或更多拒答可能改变速度和误报，需一并看覆盖。离线通过后还应验证真实流量、漂移和恢复，保留模型、数据、代码与原始输出版本。评测本身是持续测量过程，不是挑一张对自己最有利的榜单作为最终结论。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q38": {
+      "details": [
+        {
+          "title": "先确认变化和影响",
+          "paragraphs": [
+            "检查指标定义、日志丢失、抽样和分母是否改变，按模型版本、地区或语言、长度与任务分组看下降。用户投诉、自动分和成功率代表不同信号，不能简单互换。确定开始时间与发布、流量或数据事件的关系，保留故障输入输出及配置，避免排障时覆盖证据。"
+          ]
+        },
+        {
+          "title": "逐段核对版本与数据",
+          "paragraphs": [
+            "比对权重、LoRA、tokenizer、模板、停止符、精度与实际内核；RAG 再查文档解析、embedding、索引、权限、重排和来源新鲜度。特征缺失、缓存键不完整或旧版本命中也会制造错误。若同一输入在旧新链路不同，可通过替换单段缩小范围，而不是一起改所有模块。"
+          ]
+        },
+        {
+          "title": "把质量和可用性分开",
+          "paragraphs": [
+            "低负载回放正确而在线失败，要查排队、超时、截断、OOM、工具与网络；回放也错再看数值或数据。更高输出长度和重试可能放大成本，GPU-util 不是成功率。临时限流、降级或回滚可以止损，但需说明它们是否修复根因，不能因告警消失就停止验证。"
+          ]
+        },
+        {
+          "title": "修复后的闭环",
+          "paragraphs": [
+            "用故障样本和保留集重放，检查关键子组与最长边界，再在受控流量观察质量、失败和延迟。必要时补监控、数据契约和回归测试，记录根因与仍未确认部分。重新校准或训练仅在证据支持时使用，不以复杂算法替代版本管理和接口修复。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q39": {
+      "details": [
+        {
+          "title": "目标与基线先冻结",
+          "paragraphs": [
+            "写明模型、硬件、输入输出长度、并发与质量底线，区分训练和推理。统计启动、预处理、预填充、解码、通信和等待，测实际峰值显存及成功率。没有可比较基线就无法知道新方案改善了什么，也无法判断只是缩短输出或改变工作负载。"
+          ]
+        },
+        {
+          "title": "按主要成本选候选",
+          "paragraphs": [
+            "权重主导可比较低位、分片或更小学生；KV 主导可控长度、GQA、分页或量化；计算和 IO 可比较融合、形状与批处理；通信或排队则需并行布局与调度。剪枝只有结构和内核匹配才可能少做工作，蒸馏还要教师与训练预算，不能把所有标签叠加当方案。"
+          ]
+        },
+        {
+          "title": "转换和质量先验证",
+          "paragraphs": [
+            "核对格式、尺度、mask 与数值，测试敏感任务、长文、无答案和最坏形状。量化、剪枝和蒸馏组合会改变分布与校准，顺序应由实验决定；局部误差小或算子快不保证整网可靠。只有质量达标的配置才进入性能比较，并明确没有 GPU 实测的参考代码不提供速度证据。"
+          ]
+        },
+        {
+          "title": "端到端收益与维护",
+          "paragraphs": [
+            "用真实到达负载看 TTFT/TPOT 分位、有效吞吐、资源与单位成功成本，计入冷启动、转换、失败和运维。根据可加速时间比例用 Amdahl 约束判断上限，避免单矩阵峰值扩成整服务倍数。保留版本、回滚与回归，使收益在部署与升级后仍可复核，而不只在一次微基准中成立。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q40": {
+      "details": [
+        {
+          "title": "按任务信息需求选择",
+          "paragraphs": [
+            "全局比较与多段关系可能需要同时可见较多内容，定位式问答可先检索，长期会话可分层记忆或摘要。检索可能漏证据，摘要可能失细节，窗口会失直接远程访问，长上下文又会增加噪声和成本。没有一条路线能仅凭名称满足所有需求，混合方案也要明确各层职责。"
+          ]
+        },
+        {
+          "title": "模型与系统边界分开",
+          "paragraphs": [
+            "位置插值、频率调整或继续训练旨在适应更长距离，需验证短长任务；FlashAttention 减少相关中间存储，GQA 减少 KV 头，分页改善分配浪费，均不自动修复语义外推。压缩 KV 或稀疏连接还可能改变近似误差，不能只因不 OOM 就称模型已支持可靠长文。"
+          ]
+        },
+        {
+          "title": "有效利用的评测",
+          "paragraphs": [
+            "把关键证据放开头、中间和结尾，增加干扰、冲突版本和跨段组合，比较检索命中、最终正确与遗漏。Lost in the Middle 展示过位置敏感现象，但不意味着所有新模型必然同样退化；应在目标模型和协议复测。只做单条针式检索或总分，不能替代真实长文理解。"
+          ]
+        },
+        {
+          "title": "容量与服务取舍",
+          "paragraphs": [
+            "计算预填充的长度配对、总活跃 KV、输出增长与多请求调度，长提示可切块但会影响首字和逐字。检索、重排与摘要也有额外成本和缓存失效，按同质量成功任务比较整体延迟。限制最大 token 之外，还需更新、权限和可追溯来源，避免更长上下文放大无关或不可信内容。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q41": {
+      "details": [
+        {
+          "title": "类别、数据与证据",
+          "paragraphs": [
+            "把规则转为可标注类别和边界案例，保留画面、字幕、声音与时间片关联，建立多人一致性和疑难处理。训练负例要包含相似但正常的语境，避免关键词或单图捷径；数据按内容与时间隔离，防近重复泄漏。这里讨论内容依据，不从账号身份或无关个人属性推定违规。"
+          ]
+        },
+        {
+          "title": "在线处理与分级",
+          "paragraphs": [
+            "入口先解码和提取文本、音频及关键帧，轻量模型或规则高召回筛候选，再用更强模型结合时间上下文精判。分级需测漏检，不能让早期过滤永久丢掉关键短事件；OCR/ASR 自身错误也要传递不确定性。用可观测流水安排不同模型、批处理和资源，避免某一慢阶段堵住全部请求。"
+          ]
+        },
+        {
+          "title": "阈值与人工闭环",
+          "paragraphs": [
+            "按类别、风险和标注质量校准阈值，区分自动通过、复核与符合明确规则的处理，保留证据和模型版本。人工结论需回流但不能无审核地把所有申诉结果当真值，抽检负样本与对抗样本防反馈偏差。误杀漏检与审核成本可能冲突，不能用统一准确率掩盖重要类型退化。"
+          ]
+        },
+        {
+          "title": "评测与持续维护",
+          "paragraphs": [
+            "离线看精确、召回、误报、漏报与多模态反事实，线上看不同类别、语言、内容长度、队列时延和人工负载。监控新梗、字幕变体和合成内容引起的漂移，使用受控放量与回滚；对抗鲁棒不由一次测试保证。没有访问真实平台内部数据，就只给可验证设计原则，不编业务规模或生产收益。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q42": {
+      "details": [
+        {
+          "title": "把能力拆成可测对象",
+          "paragraphs": [
+            "知识、推理、代码、感知、交互和自主执行有不同条件，公开基准只能覆盖部分分布。相同模型在不同提示、长度、语言与计算预算下可有明显差异，不能把一次示例成功当普遍能力，也不能用一次失败断言原则上不可能。应给出具体任务和容许错误范围。"
+          ]
+        },
+        {
+          "title": "典型限制来自哪里",
+          "paragraphs": [
+            "训练知识可能过时或错误，输入未提供事实时生成仍可流畅，长链选择又会积累错误。上下文可接受长度不等于有效利用，分布外输入和工具异常也会打破已有表现。模型自报信心或高 token 概率不直接代表事实正确，需用校准、独立结果或证据验证。"
+          ]
+        },
+        {
+          "title": "扩展方法不是无条件修复",
+          "paragraphs": [
+            "检索补信息，计算器或执行器补精确操作，搜索增加尝试，世界模型支持某些预测与规划，但每个组件都有覆盖和误差。系统成功要区分基础模型独立完成与依赖外部工具，工具输出也可能错或被污染。不能把扩展后的一个任务结果回写成模型已掌握所有底层能力。"
+          ]
+        },
+        {
+          "title": "工程中的边界声明",
+          "paragraphs": [
+            "用保留样本、对抗变体、无答案与真实工作流测试，记录严重错误、可恢复性和单位成功成本。按照验证过的范围决定自动化程度与人工复核，不用含糊的全面能力承诺。评测和数据会变化，边界需要持续复核，而不是把某张榜单排名视作长期、跨领域认证。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q43": {
+      "details": [
+        {
+          "title": "先定义是哪类错误",
+          "paragraphs": [
+            "区分事实虚构、引用不支持、推理错误、视觉捏造和工具结果误读，缺证据时不作答与错误拒答也不同。某个方法可能减少一种错误，却增加漏答或损伤有用性。用明确量表和可验证任务评估，不只统计答案看起来是否自信或是否附了链接。"
+          ]
+        },
+        {
+          "title": "训练和知识来源",
+          "paragraphs": [
+            "清理错误数据、提供可靠示范与偏好或结果反馈，可改善特定行为；知识更新可通过检索等方式补充。训练目标和奖励也可能偏向风格，检索可能漏召回、拿旧版本或冲突来源。需要权限、来源和新鲜度管理，不能把 RAG 三个字视为自动事实保证。"
+          ]
+        },
+        {
+          "title": "生成与核验的边界",
+          "paragraphs": [
+            "引用应实际支持相应结论，数字和代码可借助执行或独立检查，结构化输出只约束格式不保证内容。多候选投票若错误相关仍会错，长过程可能放大编造，低温只是降低随机性。形式验证对正确建模的命题很强，却不自动解决现实事实与命题映射，应说明验证对象。"
+          ]
+        },
+        {
+          "title": "按目标降低可测风险",
+          "paragraphs": [
+            "构建无答案、冲突、过时、长文与反例，分别看正确、证据支持、覆盖、严重错误与拒答。用独立评审和真实结果校准，而不是只优化一个模型裁判分数。保持失败可追溯和更新回归，结论限定为已验证的任务与条件，不给“任何问题都不会幻觉”的承诺。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q44": {
+      "details": [
+        {
+          "title": "先让问题可测量",
+          "paragraphs": [
+            "AGI 没有一个在所有场合都公认的单一测试，Levels of AGI 等提供性能、广度和自主维度的研究框架，但不是全行业最终标准。讨论应说明面对哪些新任务、学习与反馈条件和容错，避免把榜单成绩、聊天风格或参数规模直接定义为通用性。"
+          ]
+        },
+        {
+          "title": "路线的可能互补",
+          "paragraphs": [
+            "更好的数据与规模可提高基础能力，反馈优化策略，测试时搜索增加求解，工具和记忆补充外部信息，交互模型提供环境经验。每项也有局限：更多计算可能浪费，奖励可能失真，模拟器可能错。将它们组合是研究假设，需要端到端证据，不能从模块各自有效推断组合必然达到某终点。"
+          ]
+        },
+        {
+          "title": "提出区分假设的实验",
+          "paragraphs": [
+            "测试未见任务与组合、长时目标、信息不足时的校准、工具故障与环境变化，控制训练和测试预算。检查成功是否依赖污染、重复模板或大量试错，以及模型能否在有限反馈中适应。与简单基线及不同路线比较，结果不只要成功演示，还要失败分布和成本。"
+          ]
+        },
+        {
+          "title": "观点与预测的边界",
+          "paragraphs": [
+            "可以明确更看重哪些瓶颈，并说什么证据会改变判断；时间表和最终架构则具有高不确定性，不应伪装成技术事实。面试中应展示定义、证据与推理，而不是用“无限算力”或某种产品发布替代论证。研究框架有价值，不等于已证明唯一通向 AGI 的路线。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q45": {
+      "details": [
+        {
+          "title": "从任务结果而非模型分数开始",
+          "paragraphs": [
+            "明确旧流程怎样完成任务、成本和失败是什么，再定义新系统的成功、覆盖与严重错误。客服、代码、检索和审核有不同价值路径，不能用一个准确率统一兑换金钱。若人工仍需逐项复核，需测实际节省与新增负担，不把自动生成量当作有效产出。"
+          ]
+        },
+        {
+          "title": "全成本与增量口径",
+          "paragraphs": [
+            "成本包含设备或服务、数据加工、训练校准、工具与网络、人工检查、维护和事故返工，固定与边际部分分开。收益也要防重复计算，同一段时间既算省人力又全部算新增收入可能重叠。ROI 可作为明确假设下的摘要，分母和时间窗口必须一致，不用估计值冒充已兑现结果。"
+          ],
+          "formula": "净增量价值=可归因增量收益−增量全成本；若增量投入>0，可定义ROI=净增量价值/增量投入"
+        },
+        {
+          "title": "实验与因果边界",
+          "paragraphs": [
+            "随机分流需合适单位和独立性，避免共享缓存、训练反馈或资源让实验串扰，检查指标与样本分布。上线前后对比易受季节、营销和流程同时变化影响，无法随机时应说明限制。报告样本、波动和护栏，不只挑一个显著上涨指标，也不要把团队多项联合改动全算模型单独贡献。"
+          ]
+        },
+        {
+          "title": "落地与持续验收",
+          "paragraphs": [
+            "在质量与延迟门槛内核算单位成功任务成本，观察真实使用、人工接管、返工与长期保持。容量腾出若没有减少资源或承接新需求，可能只是潜在价值；节省需与财务或运营实际口径对齐。没有真实测量就给方法与待验证假设，不编金额或百分比保证回报。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q46": {
+      "details": [
+        {
+          "title": "把宏大问题缩成可检验目标",
+          "paragraphs": [
+            "例如关注新题型推理、可靠工具使用或长程任务，明确当前基线在哪里失败、什么结果算改进。题目可以开放，但实验必须有可操作输入、成功和失败标准。不要把“训练一个AGI”当成完整技术方案，也不编自己掌握的私有数据或已完成的训练资源。"
+          ]
+        },
+        {
+          "title": "优先投入真值与反馈",
+          "paragraphs": [
+            "收集代表性数据、去重隔离测试、构建可靠验证器，保留难题和失败边界；数据与标注质量仍是有限资源。合成扩量需独立核验，仿真交互需检查模型偏差，不能把更大训练量当成信息质量增加。数据、反馈和测试应各自版本化，避免把调参泄漏误当泛化。"
+          ]
+        },
+        {
+          "title": "系统比较而非一次性堆大",
+          "paragraphs": [
+            "在若干规模与数据配比上建立曲线，控制结构、优化和总预算，比较预训练、SFT、RL、蒸馏与测试时搜索的边际收益。扩展规律只在拟合条件下提供线索，应测试外推和方差。算力富余也应保留更小基线，证明复杂方案值得，而不是用大规模掩盖缺少对照。"
+          ]
+        },
+        {
+          "title": "停止和交付如何定义",
+          "paragraphs": [
+            "用未见任务、环境变化、校准与真实成功成本验收，若新增资源只改善训练内分数而不改善目标，应重新审查假设。记录所有成本与局限，交付可复现实验和能力边界，不承诺某参数规模自动达到通用智能。面试回答展示的是资源配置与科学判断，不是无法核验的未来成绩。"
+          ]
+        }
+      ]
+    },
+    "repo:12:q47": {
+      "details": [
+        {
+          "title": "先定义比较尺度",
+          "paragraphs": [
+            "讨论可以是任务能力、工程成熟、商业采用或研究潜力，不同尺度不能混为一谈。某方向论文强不等于部署便宜，产品流行也不证明泛化已解决；没有市场调查就不声称实际估值或份额如何。面试应给有条件的技术观点，而不是借“现在”编造最新行业结论。"
+          ]
+        },
+        {
+          "title": "可质疑的过度推断",
+          "paragraphs": [
+            "演示只展示成功样本，榜分可能依赖协议与污染，更多参数和工具调用也不自动带来稳定完成任务。可以质疑的是从这些证据跨到全面可靠的推断，不是断言大模型、Agent 或某架构都没有价值。应指明哪个目标、什么条件和哪类失败会削弱宣传结论。"
+          ]
+        },
+        {
+          "title": "可重视的基础投入",
+          "paragraphs": [
+            "DataComp 等研究表明数据选择能显著影响结果，可复现评测与生产测试也帮助识别真实退化；系统优化又决定质量能否以可接受成本交付。由此可提出这些环节值得关注的工程观点，但不能仅凭几篇论文证明它们在整个市场被低估。不同团队瓶颈可能仍是模型能力、数据可得或产品需求。"
+          ]
+        },
+        {
+          "title": "用反例和新证据约束观点",
+          "paragraphs": [
+            "给出要比较的简单基线、质量成本指标和保留任务，说明若某方向在这些条件下持续成功，会怎样调整判断。区分公开证据、自己的推断和未知，不编私有内幕或个人收益。能被证伪的具体观点，比一个永远正确的“未来属于某技术”更能体现技术判断。"
+          ]
+        }
+      ]
+    },
+    "repo:12:synthetic-collapse": {
+      "details": [
+        {
+          "title": "分布替换为什么可能退化",
+          "paragraphs": [
+            "模型近似原始分布时，低概率内容和细微模式容易被采样遗漏；反复只用生成样本训练下一代，会将遗漏与错误继续放大。质量过滤若只保留最像主流答案的样本，也可能进一步损失多样性。这个机制与单次知识蒸馏、带真实数据的增量训练不同，面试应交代递归轮数、是否替换旧数据和总数据预算，不能把所有合成都叫“自我污染”。"
+          ]
+        },
+        {
+          "title": "工程控制从可追溯开始",
+          "paragraphs": [
+            "记录生成模型、提示、来源证据、版本与筛选规则，对事实、代码和数学尽量用外部证据或可执行验证器检查。保留高质量真实数据及独立测试集，控制重复和教师偏差，不把多个近似生成答案当独立事实投票。使用多个生成器可以增加覆盖，但如果共享训练偏差也不保证独立；判分模型也应校准，防止只奖励它偏爱的文风。"
+          ]
+        },
+        {
+          "title": "怎样证明合成方案值得用",
+          "paragraphs": [
+            "在相同计算预算下比较仅真实、仅合成和不同混合策略，按长尾、领域、错误类型与多轮迭代画质量曲线。生成数量不是最终指标，应看有效样本收益、错误率和多样性变化；训练损失下降也可能只是学会教师模板。研究显示保留并累积真实与合成数据可改变递归退化结论，但具体实验条件仍需尊重，不能转述成任何比例都不会崩溃。"
+          ]
+        }
+      ]
+    },
+    "repo:12:data-budget": {
+      "details": [
+        {
+          "title": "计算最优结论的条件",
+          "paragraphs": [
+            "将模型参数N、训练token D与计算预算联系起来时，常用近似训练计算C≈6ND，但这忽略了某些长序列注意力与系统开销。比例来自特定实验区间和拟合目标，对模型结构、数据有效性和训练策略有依赖，不能无条件外推。增加训练token还能改善较小模型的质量，但边际收益会下降，低质量或重复数据也不能按同等有效token记账。"
+          ]
+        },
+        {
+          "title": "将一次训练与多次推理相加",
+          "paragraphs": [
+            "可把总成本拆成数据与训练、评测迭代、部署固定成本及未来请求量乘以单次服务成本；每次服务还受输入输出长度、batch和硬件约束。同样质量下，小模型可能需要更多训练却更便宜更低延迟；大模型也可能用更少开发时间达到目标。对MoE必须区分总参数、激活计算、权重驻留与专家通信，不能把密集近似机械代入。"
+          ],
+          "formula": "生命周期成本≈训练与数据成本+部署固定成本+预计调用量×每次有效服务成本"
+        },
+        {
+          "title": "用可检验的决策代替固定比例",
+          "paragraphs": [
+            "先明确质量、上下文和延迟门槛，再用小规模实验拟合学习曲线，比较若干模型大小和token预算；把预期调用量做敏感性分析，而不是假装能精确预测未来。报告单位有效token、成功请求或达标视频的成本，避免质量不合格仍被当作便宜服务。最终结合迭代速度、模型可维护性和硬件可得性选方案，并随真实流量和数据增量更新估算。"
+          ]
+        }
+      ]
+    }
+  }
+}

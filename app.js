@@ -2,7 +2,7 @@
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'chipprep-progress-v1';
-const CONTENT_VERSION = 'knowledge-v5-career';
+const CONTENT_VERSION = 'knowledge-v6-baidu';
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 let database, questions = [], questionMap, chapterMap, sectionMap, pathMap;
@@ -22,7 +22,7 @@ function toast(message) {
 
 function persist() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({schema:'chipprep-v1', records, currentId, scope, sectionFilter, statusFilter, orderMode, learningMode}));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({schema:'chipprep-v1', records, currentId, scope, sectionFilter, statusFilter, orderMode, learningMode, ...extraState()}));
     if (!saveAvailable) toast('本机自动保存已恢复');
     saveAvailable = true;
   } catch {
@@ -65,7 +65,8 @@ function updateRecord(patch, id = currentId) {
 }
 
 function filteredQuestions() {
-  const pool=scope.startsWith('path:')?(pathMap.get(scope.slice(5))?.questionIds||[]).map(id=>questionMap.get(id)).filter(Boolean):questions;
+  const pool=extraQuestionPool() || (scope.startsWith('path:')?(pathMap.get(scope.slice(5))?.questionIds||[]).map(id=>questionMap.get(id)).filter(Boolean):questions);
+  if (isExam()) return pool;
   return pool.filter(q => {
     const r = getRecord(q.id);
     if (scope === 'starred' && !r.starred) return false;
@@ -102,10 +103,11 @@ function renderNavigation() {
   });
   $('chapter-list').innerHTML = database.chapters.map(c => `<button class="chapter-button ${scope===`chapter:${c.id}`?'active':''}" data-chapter="${c.id}" ${scope===`chapter:${c.id}`?'aria-current="true"':''}><span class="chapter-index">${c.id.padStart(2,'0')}</span><span class="chapter-title">${escapeHtml(c.title)}</span><span class="chapter-total">${questions.filter(q=>q.chapterId===c.id).length}</span></button>`).join('');
   $('paths-launch').classList.toggle('active',scope.startsWith('path:'));
-  let name = scope === 'all' ? '全部题目' : scope === 'starred' ? '我的收藏' : scope === 'review' ? '待复习' : scope.startsWith('path:')?pathMap.get(scope.slice(5))?.title:chapterMap.get(scope.slice(8))?.title || '全部题目';
+  let name = extraScopeName() || (scope === 'all' ? '全部题目' : scope === 'starred' ? '我的收藏' : scope === 'review' ? '待复习' : scope.startsWith('path:')?pathMap.get(scope.slice(5))?.title:chapterMap.get(scope.slice(8))?.title || '全部题目');
   $('breadcrumb').innerHTML = `题库 <span>／ ${escapeHtml(name)}</span>`;
   const pathSections=new Set((pathMap.get(scope.slice(5))?.questionIds||[]).map(id=>questionMap.get(id)?.sectionId));
-  const secs = scope.startsWith('chapter:') ? database.sections.filter(s=>s.chapterId===scope.slice(8)) : scope.startsWith('path:')?database.sections.filter(s=>pathSections.has(s.id)):database.sections;
+  const extraSections = new Set((extraQuestionPool() || []).map(q => q.sectionId));
+  const secs = extraQuestionPool() ? database.sections.filter(s => extraSections.has(s.id)) : scope.startsWith('chapter:') ? database.sections.filter(s=>s.chapterId===scope.slice(8)) : scope.startsWith('path:')?database.sections.filter(s=>pathSections.has(s.id)):database.sections;
   $('section-filter').innerHTML = '<option value="all">全部小节</option>' + secs.map(s=>`<option value="${s.id}">${s.id} ${escapeHtml(s.title)}</option>`).join('');
   if (!secs.some(s=>s.id===sectionFilter)) sectionFilter='all';
   $('section-filter').value = sectionFilter;
@@ -114,6 +116,7 @@ function renderNavigation() {
   $('sequential-mode').setAttribute('aria-pressed',String(orderMode==='sequential'));
   $('random-mode').classList.toggle('selected',orderMode==='random');
   $('random-mode').setAttribute('aria-pressed',String(orderMode==='random'));
+  renderJobControls();
 }
 
 function renderStats() {
@@ -135,7 +138,7 @@ function renderStats() {
 }
 
 function renderRating() {
-  const r = getRecord();
+  const r = isExam() ? {...getRecord(), status:activeExam.ratings[currentId] || ''} : getRecord();
   $('favorite-button').setAttribute('aria-pressed',String(r.starred));
   $('favorite-button').setAttribute('aria-label',r.starred?'取消收藏此题':'收藏此题');
   $('favorite-button').querySelector('span').textContent = r.starred?'已收藏':'收藏';
@@ -162,6 +165,7 @@ function renderLearningMode() {
 }
 
 function changeLearningMode(mode) {
+  if(isExam() && mode==='study') return;
   if(!['study','quiz'].includes(mode)||mode===learningMode)return;
   learningMode=mode;
   renderQuestion();
@@ -194,7 +198,7 @@ function renderQuestion() {
   const localIndex = queue.indexOf(q.id);
   $('question-number').textContent = '题目';
   $('question-id').textContent = q.id;
-  const questionLabel=q.careerQuestionNumber?` · 岗位 R${q.careerQuestionNumber}`:q.topicQuestionNumber?` · 基础 Q${q.topicQuestionNumber} · ${q.isExtension?'扩展题':'原题'}`:q.sourceQuestionNumber?` · 面经第 ${q.sourceQuestionNumber} 题`:'';
+  const questionLabel=q.repoLabel?` · ${q.repoLabel}`:q.careerQuestionNumber?` · 岗位 R${q.careerQuestionNumber}`:q.topicQuestionNumber?` · 基础 Q${q.topicQuestionNumber} · ${q.isExtension?'扩展题':'原题'}`:q.sourceQuestionNumber?` · 面经第 ${q.sourceQuestionNumber} 题`:'';
   $('section-name').textContent = `${q.sectionId}  ${sectionMap.get(q.sectionId)?.title || ''}${questionLabel}`;
   $('question-title').textContent = q.title;
   $('experience-note').hidden=q.answerType!=='experience';
@@ -204,9 +208,11 @@ function renderQuestion() {
   $('source-link').href = q.sourceUrl || `./assets/source.pdf#page=${q.pageStart}`;
   $('source-link').querySelector('span').textContent = q.sourceLabel || `原文第 ${q.pageStart}${q.pageEnd!==q.pageStart?`–${q.pageEnd}`:''} 页`;
   const foundation=q.sourceId==='llm-foundations',career=q.sourceId==='career-focus';
-  const referenceOnly=foundation||career;
+  const repo=q.sourceId==='llm-interview-notes';
+  const designed=q.sourceId==='baidu-job-designed';
+  const referenceOnly=foundation||career||repo||designed;
   $('source-context-note').hidden=!referenceOnly&&q.sourceId!=='huawei-infra-48';
-  $('source-context-note').textContent=career?'本题由岗位备考问题合并整理，回答依据技术资料核对；项目自定义名称需按实际实现解释。':foundation?(q.isExtension?'本题是结合原40题补充的扩展内容，回答依据下列技术资料整理。':'本题来自你提供的40题清单，回答与讲解依据下列技术资料整理。'):'原资料含示例经历及待修正表述，学习时以上方整理版为主；经历与收益请以自己的真实项目为准。';
+  $('source-context-note').textContent=designed?'本题依据百度官方JD设计，用于训练加速岗位练习，不是声称已考过的原题。':repo?'题目根据来源仓库整理，答案为学习解析；其他公司的面经题也保留在全量题库中，百度岗位题单按官方JD单独筛选。':career?'本题由岗位备考问题合并整理，回答依据技术资料核对；项目自定义名称需按实际实现解释。':foundation?(q.isExtension?'本题是结合原40题补充的扩展内容，回答依据下列技术资料整理。':'本题来自你提供的40题清单，回答与讲解依据下列技术资料整理。'):'原资料含示例经历及待修正表述，学习时以上方整理版为主；经历与收益请以自己的真实项目为准。';
   $('original-summary').textContent=referenceOnly?'题目来源与参考资料':'原资料完整内容与知识点';
   document.querySelector('.answer-tabs').hidden=referenceOnly;
   $('tab-content').hidden=referenceOnly;
@@ -228,6 +234,7 @@ function renderQuestion() {
     const hash=new URLSearchParams({q:q.id});
     if(scope.startsWith('chapter:'))hash.set('chapter',scope.slice(8));
     if(scope.startsWith('path:'))hash.set('path',scope.slice(5));
+    extendQuestionHash(hash);
     history.replaceState(null,'','#'+hash.toString());
   } catch {}
   persist();
@@ -242,6 +249,9 @@ function formattedText(text) {
 function renderAnswer() {
   const q = questionMap.get(currentId);
   if (!q) return;
+  markExamViewed();
+  if(isExam()) {persist();renderJobControls();}
+  renderDetailedAnswer();
   $('quick-answer').textContent=q.shortAnswer;
   $('topic-explanation').textContent=q.explanation;
   const followups=q.followups||[];
@@ -318,7 +328,8 @@ function navigateQuestion(direction) {
     pauseTimer();
     const mastered = queue.filter(id=>getRecord(id).status==='mastered').length;
     const practiced = queue.filter(id=>getRecord(id).seen).length;
-    $('complete-description').textContent = `当前题单共 ${queue.length} 题，你已看过 ${practiced} 题，自评掌握 ${mastered} 题。可以再看一轮，或回到需要复习的题目。`;
+    $('complete-description').textContent = examCompletionText() || `当前题单共 ${queue.length} 题，你已看过 ${practiced} 题，自评掌握 ${mastered} 题。可以再看一轮，或回到需要复习的题目。`;
+    $('review-round').textContent = isExam() ? '复习本次薄弱题' : '复习薄弱题目';
     openDialog('complete-dialog');
     return;
   }
@@ -364,16 +375,17 @@ function renderSearch() {
   const sourceQuery=query.match(/^(?:华为\s*)?(?:ai\s*infra\s*)?面经\s*(?:第\s*)?(\d+)\s*题?$/i);
   const foundationQuery=query.match(/^(?:(?:大模型\s*)?基础(?:知识)?\s*(?:q\s*|第\s*)?|q\s*)(\d+)\s*题?$/i);
   const foundationNumber=foundationQuery&&foundationQuery[1];
+  const repoQuery=query.match(/^(?:仓库|repo)\s*([a-d]|\d{1,2})\s*[-:：]\s*q\s*(\d+)$/i);
   const careerQuery=query.match(/^(?:岗位\s*)?r\s*(\d+)\s*题?$/i);
   let chapter=$('library-chapter').value;
-  if((exactId&&questionMap.has(query)&&chapter!=='all'&&questionMap.get(query).chapterId!==chapter)||(sourceQuery&&chapter!=='all'&&chapter!=='15')||(foundationNumber&&chapter!=='all'&&chapter!=='16')||(careerQuery&&chapter!=='all'&&chapter!=='17')){
+  if((exactId&&questionMap.has(query)&&chapter!=='all'&&questionMap.get(query).chapterId!==chapter)||(sourceQuery&&chapter!=='all'&&chapter!=='15')||(foundationNumber&&chapter!=='all'&&chapter!=='16')||(careerQuery&&chapter!=='all'&&chapter!=='17')||(repoQuery&&chapter!=='all'&&chapter!=='18')){
     chapter='all';$('library-chapter').value='all';
   }
-  const matches=questions.filter(q=>(chapter==='all'||q.chapterId===chapter)&&(sourceQuery?q.sourceId==='huawei-infra-48'&&q.sourceQuestionNumber===Number(sourceQuery[1]):foundationNumber?q.sourceId==='llm-foundations'&&q.topicQuestionNumber===Number(foundationNumber):careerQuery?q.careerQuestionNumber===Number(careerQuery[1]):exactId?q.id===query:terms.every(term=>q.searchText.includes(term))));
+  const matches=questions.filter(q=>(chapter==='all'||q.chapterId===chapter)&&(repoQuery?q.sourceAliases?.includes(`repo:${/^[a-d]$/i.test(repoQuery[1])?repoQuery[1].toUpperCase():repoQuery[1].padStart(2,'0')}:q${Number(repoQuery[2])}`):sourceQuery?q.sourceId==='huawei-infra-48'&&q.sourceQuestionNumber===Number(sourceQuery[1]):foundationNumber?q.sourceId==='llm-foundations'&&q.topicQuestionNumber===Number(foundationNumber):careerQuery?q.careerQuestionNumber===Number(careerQuery[1]):exactId?q.id===query:terms.every(term=>q.searchText.includes(term))));
   $('search-result-count').textContent=`${matches.length} 道题目`;
   $('search-results').innerHTML=matches.length?matches.map(q=>{
     const r=getRecord(q.id);
-    const source=q.careerQuestionNumber?`岗位 R${q.careerQuestionNumber}`:q.topicQuestionNumber?`基础 Q${q.topicQuestionNumber} · ${q.isExtension?'扩展题':'原题'}`:q.sourceQuestionNumber?`面经第 ${q.sourceQuestionNumber} 题`:`原文 ${q.pageStart} 页`;
+    const source=q.repoLabel?q.repoLabel:q.careerQuestionNumber?`岗位 R${q.careerQuestionNumber}`:q.topicQuestionNumber?`基础 Q${q.topicQuestionNumber} · ${q.isExtension?'扩展题':'原题'}`:q.sourceQuestionNumber?`面经第 ${q.sourceQuestionNumber} 题`:`原文 ${q.pageStart} 页`;
     return `<button class="search-result" data-question="${q.id}"><span class="result-index">${q.id}</span><span class="result-main"><span class="result-title">${escapeHtml(q.title)}</span><span class="result-subtitle" style="display:block">${escapeHtml(chapterMap.get(q.chapterId)?.title||'')} · ${source}</span></span><span class="result-status">${r.status==='mastered'?'已掌握':r.status==='review'?'待复习':r.starred?'★':''}</span></button>`;
   }).join(''):'<p class="search-empty">没有找到相关题目。<br>试试更短的关键词，或切换到全部章节。</p>';
   $('search-results').scrollTop=0;
@@ -381,7 +393,7 @@ function renderSearch() {
 
 function jumpToQuestion(id,chapterId=null,pathId=null) {
   if (!questionMap.has(id)) return;
-  scope=pathMap.get(pathId)?.questionIds.includes(id)?`path:${pathId}`:chapterMap.has(chapterId)&&questionMap.get(id).chapterId===chapterId?`chapter:${chapterId}`:'all';
+  scope=extraJumpScope(id) || (pathMap.get(pathId)?.questionIds.includes(id)?`path:${pathId}`:chapterMap.has(chapterId)&&questionMap.get(id).chapterId===chapterId?`chapter:${chapterId}`:'all');
   sectionFilter='all';statusFilter='all';currentId=id;
   rebuildQueue(true);
   if ($('library-dialog').open) $('library-dialog').close();
@@ -491,6 +503,7 @@ function toggleSidebar() {
 }
 
 function bindEvents() {
+  bindJobTools();
   closeSidebar();
   matchMedia('(max-width: 800px)').addEventListener('change',()=>closeSidebar());
   $('search-launch').addEventListener('click',()=>openDialog('library-dialog'));
@@ -528,7 +541,7 @@ function bindEvents() {
     activeTab=tabs[i];renderAnswer();$(`tab-${activeTab}`).focus();
   });
   ['review','mastered'].forEach(status=>$(`mark-${status}`).addEventListener('click',()=>{
-    updateRecord({status,seen:true});renderRating();renderStats();toast(status==='review'?'已加入待复习题单':'已记录为掌握，继续保持');
+    markExamRating(status);updateRecord({status,seen:true});renderRating();renderStats();renderJobControls();toast(status==='review'?'已加入待复习题单':'已记录为掌握，继续保持');
   }));
   $('previous-button').addEventListener('click',()=>navigateQuestion(-1));
   $('next-button').addEventListener('click',()=>navigateQuestion(1));
@@ -541,8 +554,8 @@ function bindEvents() {
   $('export-progress').addEventListener('click',exportProgress);
   $('import-progress').addEventListener('click',()=>$('import-file').click());
   $('import-file').addEventListener('change',e=>importProgress(e.target.files[0]));
-  $('restart-round').addEventListener('click',()=>{$('complete-dialog').close();rebuildQueue();window.scrollTo({top:0,behavior:'instant'});});
-  $('review-round').addEventListener('click',()=>{$('complete-dialog').close();selectScope('review');});
+  $('restart-round').addEventListener('click',()=>{$('complete-dialog').close();if(restartExamRound())return;rebuildQueue();window.scrollTo({top:0,behavior:'instant'});});
+  $('review-round').addEventListener('click',()=>{$('complete-dialog').close();if(reviewExamRound())return;selectScope('review');});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseTimer();});
   window.addEventListener('hashchange',()=>{
     const hash=new URLSearchParams(location.hash.slice(1));const id=hash.get('q');const chapter=hash.get('chapter'),path=hash.get('path');
@@ -584,13 +597,14 @@ async function init() {
     for(const [id,supplement] of Object.entries(database.questionSupplements||{})){if(questionMap.has(id))Object.assign(questionMap.get(id),supplement);}
     const aliases=new Map();
     for(const group of database.keywordGroups||[])for(const item of group.items)for(const id of item.questionIds)aliases.set(id,`${aliases.get(id)||''} ${item.term}`);
-    questions.forEach(q=>{q.searchText=`${q.id} ${q.title} ${q.keywords.join(' ')} ${q.shortAnswer} ${q.explanation} ${(q.followups||[]).join(' ')} ${aliases.get(q.id)||''} ${q.careerQuestionNumber?`岗位r${q.careerQuestionNumber}`:''} ${q.sourceQuestionNumber?`面经${q.sourceQuestionNumber}`:''} ${q.topicQuestionNumber?`基础q${q.topicQuestionNumber}`:''} ${chapterMap.get(q.chapterId)?.title||''}`.toLocaleLowerCase();});
+    questions.forEach(q=>{q.searchText=`${q.id} ${q.title} ${(q.sourceAliases||[]).join(' ')} ${q.repoLabel||''} ${q.keywords.join(' ')} ${q.shortAnswer} ${q.explanation} ${(q.followups||[]).join(' ')} ${aliases.get(q.id)||''} ${q.careerQuestionNumber?`岗位r${q.careerQuestionNumber}`:''} ${q.sourceQuestionNumber?`面经${q.sourceQuestionNumber}`:''} ${q.topicQuestionNumber?`基础q${q.topicQuestionNumber}`:''} ${chapterMap.get(q.chapterId)?.title||''}`.toLocaleLowerCase();});
     document.querySelectorAll('[data-question-count]').forEach(element=>{element.textContent=questions.length;});
     document.querySelectorAll('[data-chapter-count]').forEach(element=>{element.textContent=database.chapters.length;});
     $('infra-topic-count').textContent=questions.filter(q=>q.sourceId==='huawei-infra-48').length;
     $('foundation-topic-count').textContent=questions.filter(q=>q.sourceId==='llm-foundations').length;
+    setupJobTools();
     readStoredState();
-    scope=['all','starred','review',...database.chapters.map(c=>`chapter:${c.id}`),...Array.from(pathMap.keys(),id=>`path:${id}`)].includes(initialState.scope)?initialState.scope:'all';
+    scope=['all','starred','review',...database.chapters.map(c=>`chapter:${c.id}`),...Array.from(pathMap.keys(),id=>`path:${id}`)].includes(initialState.scope)||validExtraScope(initialState.scope)?initialState.scope:'all';
     sectionFilter=sectionMap.has(initialState.sectionFilter)?initialState.sectionFilter:'all';
     statusFilter=['all','unpracticed','review','mastered'].includes(initialState.statusFilter)?initialState.statusFilter:'all';
     orderMode=initialState.orderMode==='random'?'random':'sequential';
@@ -603,7 +617,8 @@ async function init() {
       if(!questionMap.has(hashId))currentId=questions.find(q=>q.chapterId===hashChapter)?.id;
     }
     if(pathMap.has(hashPath)&&(!questionMap.has(hashId)||pathMap.get(hashPath).questionIds.includes(hashId))){scope=`path:${hashPath}`;sectionFilter='all';statusFilter='all';if(!questionMap.has(hashId))currentId=pathMap.get(hashPath).questionIds[0];}
-    if(questionMap.has(hashId)&&!filteredQuestions().some(q=>q.id===hashId)){scope='all';sectionFilter='all';statusFilter='all';}
+    restoreJobTools(hash);
+    if(questionMap.has(hashId)&&!filteredQuestions().some(q=>q.id===hashId)){if(isExam())currentId=filteredQuestions()[0]?.id||null;else{scope='all';sectionFilter='all';statusFilter='all';}}
     $('library-chapter').innerHTML='<option value="all">全部章节</option>'+database.chapters.map(c=>`<option value="${c.id}">${c.id.padStart(2,'0')} ${escapeHtml(c.title)}</option>`).join('');
     $('editorial-sources').innerHTML=(knowledge.sources||[]).filter(source=>/^https:\/\//.test(source.url||'')).map(source=>`<li><a href="${escapeHtml(source.url)}" target="_blank" rel="noopener">${escapeHtml(source.title||source.url)}</a></li>`).join('');
     renderNavigation();renderStats();bindEvents();rebuildQueue(true);
