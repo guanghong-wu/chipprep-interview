@@ -2,7 +2,7 @@
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'chipprep-progress-v1';
-const CONTENT_VERSION = 'knowledge-v6-baidu';
+const CONTENT_VERSION = 'knowledge-v6-baidu-r1';
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 let database, questions = [], questionMap, chapterMap, sectionMap, pathMap;

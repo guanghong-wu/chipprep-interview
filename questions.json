@@ -103985,7 +103985,7 @@
       "answerType": "experience"
     }
   ],
-  "version": "knowledge-v6-baidu",
+  "version": "knowledge-v6-baidu-r1",
   "sourceDocuments": [
     {
       "id": "chip-architecture-pdf",
