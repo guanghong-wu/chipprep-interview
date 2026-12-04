@@ -1,7 +1,7 @@
 {
-  "schema": "chipprep-knowledge-v6",
-  "version": "knowledge-v6-baidu-r1",
-  "questionCount": 2135,
+  "schema": "chipprep-knowledge-v7",
+  "version": "knowledge-v7-zhihu",
+  "questionCount": 2150,
   "answers": [
     {
       "id": "1.1.1",
@@ -10677,6 +10677,81 @@
       "id": "19.1.8",
       "shortAnswer": "先给固定任务、硬件、精度和质量门槛的基线，再用Roofline、时间线和通信模型提出具体瓶颈假设，说明本人改变了哪项映射、tiling、并行或重叠策略，最后报告端到端step、有效token吞吐、显存及扩展效率。局部收益与整网收益要用占比连接，并做消融排除数据和配方变化。只陈述自己做过且能复现的内容，未验证的模型预测标为估计，不把项目术语或峰值算力当结果。",
       "explanation": "面试官需要看到一条完整证据链：哪里慢、为什么慢、你改了什么、怎样确定是这项改动有效。已有的硬件映射与通信研究可以成为主线，但要接到真实训练step和模型质量上，而不是停在一张漂亮的理论图。"
+    },
+    {
+      "id": "20.1.5",
+      "shortAnswer": "显式投影 Q/K/V 并分头，新 K/V 与缓存拼接；若缓存长 P，当前查询 i 的因果条件是键位置 j≤P+i。布尔 Mask 的 True=允许，还须与历史和当前 padding 有效位相交；全屏蔽行输出零，避免 NaN。缓存保存 K、V 和有效位，不保存 Q。整段 Prefill、分块与逐 token Decode 共用接口；保留缓存计算图时比较完整梯度，推理使用 inference_mode。",
+      "explanation": "缓存相当于把旧内容的“索引和内容”留在手边，下一步只为新 token 做投影。最容易错的是把新查询又当成位置零：已有三个缓存位置时，新查询应能看到全部前三项和自身，而不是只能看到第一项。"
+    },
+    {
+      "id": "20.4.15",
+      "shortAnswer": "FA1 用分块、在线 Softmax 与重算减少 HBM 读写；FA2 减少非矩阵运算，改进线程块与 warp 分工；FA3 面向 Hopper，以异步搬运和计算流水重叠并探索 FP8；FA4 针对 Blackwell 的非矩阵瓶颈，进一步优化流水、指数计算和条件重缩放。论文优化对象不等于实现只支持该代 GPU，当前 FA4 官方实现也面向 Hopper；速度和数值收益需按形状、精度及前反向分别验证。",
+      "explanation": "可以把四代看成同一道注意力计算不断调整加工流程：先少搬运中间结果，再把任务分配得更均衡，最后适应新 GPU 各类运算单元速度不一致的问题。版本更新不意味着任何长度、精度和显卡都必然更快。"
+    },
+    {
+      "id": "20.4.16",
+      "shortAnswer": "先定义布尔掩码 True=允许，再核对所用 Attention 接口；不支持时可选同语义 SDPA 后端或 FlexAttention。FlexAttention 用 mask_mod 描述连接，以 BlockMask 标记整块跳过，部分有效块仍需逐元素屏蔽。分数使用 masked_fill 或 where，不能写 mask×负无穷。随机元素稀疏往往触及几乎所有块，正确掩码不等于少做矩阵乘，需计入构建开销实测。",
+      "explanation": "一整箱都不用的货物可以直接跳过，但每箱只留少量货物，搬运时仍可能箱箱都要打开。不规则掩码也一样：元素很多为零，并不能证明 GPU 能跳过很多计算块；首先要保证禁止的位置确实没有概率。"
+    },
+    {
+      "id": "20.5.26",
+      "shortAnswer": "先确认具体网络、求解器、采样步数与部署后端，以 BF16 质量和时延为基线，再按硬件尝试权重量化或权重与激活量化。PTQ 校准需覆盖代表性提示词、时间步、分辨率和引导条件，逐层定位离群值与多步误差，敏感算子保留较高精度。Flow Matching 是训练向量场的方法，不必然改变网络，也不意味着 PTQ 天生失败。PTQ 达不到质量要求时再考虑 QAT 或蒸馏，训练预算由验证曲线决定，不预设固定 epoch。",
+      "explanation": "生成不是只跑一次网络，而是沿着许多时间步逐渐修改样本。某一步的小量化误差可能影响后续路径，因此校准不能只看一次普通前向；但误差是否严重，仍要由具体模型、位宽、求解器和质量评估来判断。"
+    },
+    {
+      "id": "20.6.37",
+      "shortAnswer": "常见独立GPU从主机内存经PCIe等链路把数据搬到设备显存，固定页内存便于DMA，普通可分页内存可能先经过暂存。cudaMemcpyAsync只是提交异步操作，真正重叠还要求硬件、流依赖和缓冲区生命周期允许；源数据不能提前改写。统一内存、共享物理内存、CPU—GPU一致性互连与GPUDirect是不同路径，不能都概括为“绕过CPU”。",
+      "explanation": "搬运要同时问清楚数据原来在哪里、最终在哪里、经过什么链路，以及谁可以在什么时候使用这块内存。调用返回、拷贝完成和其他流可以消费数据，分别是不同的时刻，混淆后既可能测错性能，也可能读到未完成的数据。"
+    },
+    {
+      "id": "20.6.38",
+      "shortAnswer": "CPU通常通过寄存器、多级缓存、乱序执行和预取降低访问延迟；GPU通过寄存器、每SM的L1或共享内存、共享L2及设备内存提供吞吐，并用大量可运行工作隐藏等待。两者都依赖缓存和局部性，GPU并非“不需要深层缓存”。容量、带宽、延迟、可见范围和一致性规则必须分开看；还要区分NUMA、CPU—GPU互连及统一内存的实际物理位置。",
+      "explanation": "存储层次不是简单背一串从快到慢的名字。同一份数据可能命中缓存，也可能要跨CPU插槽、跨设备或迁移页面。只有把访问位置、共享范围和同步关系一起画出来，才能解释某个算子为什么慢。"
+    },
+    {
+      "id": "20.6.39",
+      "shortAnswer": "RMSNorm先沿隐藏维归约平方和，再用同一缩放因子乘输入和可学习权重。大批量、宽向量时常受访存与归约效率限制，可用合并访问、合适的向量加载、warp或block归约、FP32累加和残差融合减少开销；小任务还可能受启动和并行度限制。block大小、寄存器与shared用量要按形状调优，并核对尾部、epsilon、精度及真实端到端耗时。",
+      "explanation": "它算的东西不多，却要遍历一整行数据。优化时既要避免反复从显存读取同一行，也要让求平方和的线程高效协作；如果一行太长而把所有元素留在寄存器中，还可能因为资源不足适得其反。"
+    },
+    {
+      "id": "20.6.40",
+      "shortAnswer": "先用Nsight Systems确认关键路径和主要kernel，再用ncu核对时间、形状与采样配置，联合看计算和各级访存吞吐、实际占用、就绪warp、指令发射、缓存事务及等待原因。带宽高不等于访存高效，occupancy低也不一定值得提高。每次只验证一个瓶颈假设，用正确性和绝对耗时判断收益，再回到整模型复测，不能靠单个百分比下结论。",
+      "explanation": "指标的用途是解释时间花在哪里。例如大量内存等待可能来自未合并访问，也可能是依赖链太长或没有足够独立工作；先找与当前kernel相符的证据，再选择分块、融合、预取或调度，而不是看到红色提示就统一改block大小。"
+    },
+    {
+      "id": "20.6.41",
+      "shortAnswer": "Occupancy表示驻留warp相对于架构上限的比例，不是算力利用率，也不表示这些warp都已就绪。更多独立工作可以在某些warp等待时继续发射，从而隐藏延迟；但串行依赖、同步、工作过少或资源吞吐限制仍可能主导时间。提高占用率若导致更少数据复用、更多指令或寄存器溢出，反而会变慢，应按具体等待证据与绝对时间调优。",
+      "explanation": "可以把驻留warp看成已经进入候场区的工作：有人在等数据，有人在等其他线程，有人才随时能执行。候场人数多不等于设备正高效工作；真正重要的是是否不断有独立且已就绪的指令可以执行。"
+    },
+    {
+      "id": "20.6.42",
+      "shortAnswer": "先明确产品线：RTX Ada 到 RTX Blackwell 的比较，不能混入 B200、GB200 的 HBM 与 NVL72 规格。RTX Blackwell 的第五代 Tensor Core 新增 FP4、FP6 等能力，内存与互联仍按具体 SKU 核对。软件上要匹配驱动、编译目标、算子库和量化格式，再测试模型质量与实际瓶颈，升级硬件或仅安装某个 CUDA 大版本都不保证自动提速。",
+      "explanation": "Blackwell 是架构家族，不是所有芯片规格相同的单一产品。消费及专业 RTX 与数据中心 GPU 的目标、内存和互联不同；支持某种低精度矩阵运算，也不代表现有模型与所有软件路径已经使用它。"
+    },
+    {
+      "id": "20.6.45",
+      "shortAnswer": "PyTorch通常通过缓存分配器向CUDA获取内存并复用可用块，Tensor释放后内存可能仍由进程保留，以减少重复分配和同步。应区分活跃Tensor的allocated、分配器保留的reserved以及驱动看到的总占用。跨流异步访问还要求正确跟踪缓冲区生命周期；native与cudaMallocAsync后端行为和统计不同，不能把某组分块常量当成所有版本的固定机制。",
+      "explanation": "释放Tensor的Python引用，只说明这份对象不再被程序持有，不代表GPU上相关工作已完成，也不代表缓存池要立即把内存还给驱动。排查显存时要分别查活对象、缓存、异步使用和分配器看不到的其他内存。"
+    },
+    {
+      "id": "20.6.46",
+      "shortAnswer": "完整流程是先定义算子语义和 Schema，通过 dispatcher 注册 CPU、CUDA 实现，再补 Fake/Meta 输出元信息、autograd 公式与编译适配，最后做数值、梯度、opcheck 和真实负载测试。只用 pybind 调一个 CUDA 函数，不等于完成框架集成。讲项目时应说明真实瓶颈、实现边界与测试证据，没有生产经历就明确是练习，不编造加速结果。",
+      "explanation": "自定义算子既是计算内核，也是框架可识别的接口。前向算对不代表自动支持求导或 torch.compile；下面用仿射运算展示可运行的注册与梯度路径，底层参考实现由已有 PyTorch 操作组成，不声称它是融合加速内核。"
+    },
+    {
+      "id": "20.7.48",
+      "shortAnswer": "llama.cpp 当前支持多序列解码和服务端 continuous batching，并非只能单请求。n_batch 限制一次提交的逻辑 Token 批，n_ubatch 限制实际执行的微批；并发序列与 server 的 parallel 槽位又是另一维度。单条序列的一步通常生成一个 Token，不代表整次计算只能处理一个 Token。应结合上下文、KV 和调度实测，避免将三个“batch”概念混用。",
+      "explanation": "一条长 Prompt 可形成很多 Token 的批，却只有一个用户；多个正在解码的用户也可各贡献一个新 Token 组成小批。增大微批主要改变执行与临时内存，增加槽位则改变并发容量和 KV 压力，收益不应混算。"
+    },
+    {
+      "id": "20.7.49",
+      "shortAnswer": "除优化算子，llama.cpp 还可通过 GGUF 加载、合适量化与设备 offload、图和缓冲复用、前缀 KV 缓存及持续批处理减少开销。mmap 映射文件不等于零显存，GPU 权重、KV、工作区与重排缓冲仍占资源；跨后端也不代表算子和性能完全一致。应按冷启动、TTFT、TPOT、吞吐及质量分别验收，不能把更多线程、流或 GPU 层数当作必然更快。",
+      "explanation": "它的工程价值在于把紧凑权重、设备放置、统一张量与执行计划配合起来。加载快、内存省和生成快是不同指标；某项技术可能改善一个阶段却增加另一阶段成本，必须观察真实端到端链路。"
+    },
+    {
+      "id": "20.7.50",
+      "shortAnswer": "K-Quant 是按超块及局部参数组织的一组量化格式，并非全家族都用同样子块。当前 Q4_K 每 256 权重含八个 32 元素子块，4 位码配 6 位局部 scale/min 和两个半精度全局尺度，共 144 字节，即 4.5 bit/weight。Q4_K_M 是按张量混用精度的预设；参数拟合并非固定 K-means，运行也不保证统一经过 FP16 路径。",
+      "explanation": "要分清存储格式、量化拟合算法和计算内核三层。下面的解包针对当前 Q4_K 布局，而不是所有 K 格式；块内尺度有开销，混合预设还有不同张量类型，因此文件名的“四位”不能当作整模型精确位宽。"
     }
   ],
   "sources": [
@@ -17443,6 +17518,220 @@
     {
       "title": "百度官方JD · 百度公有云大模型训练加速实习生 J107176",
       "url": "https://talent.baidu.com/jobs/detail/INTERN/cadd3159-4c7b-4d27-af33-6cd73d916954"
+    },
+    {
+      "title": "Hugging Face Transformers: How caching works",
+      "url": "https://huggingface.co/docs/transformers/main/cache_explanation",
+      "topics": [
+        "KV Cache",
+        "增量拼接",
+        "缓存与注意力长度"
+      ]
+    },
+    {
+      "title": "Dao-AILab flash-attention official repository",
+      "url": "https://github.com/Dao-AILab/flash-attention",
+      "topics": [
+        "FlashAttention各代官方实现",
+        "Hopper与Blackwell支持",
+        "版本和硬件边界"
+      ]
+    },
+    {
+      "title": "FlashAttention-4: Algorithm and Kernel Pipelining Co-Design for Asymmetric Hardware Scaling",
+      "url": "https://arxiv.org/html/2603.05451v1",
+      "topics": [
+        "Blackwell流水",
+        "条件重缩放",
+        "软件指数",
+        "Tensor Memory"
+      ]
+    },
+    {
+      "title": "PyTorch FlexAttention and BlockMask documentation",
+      "url": "https://docs.pytorch.org/docs/2.15/nn.attention.flex_attention.html",
+      "topics": [
+        "mask_mod",
+        "BlockMask",
+        "块稀疏格式"
+      ]
+    },
+    {
+      "title": "FlexAttention: The Flexibility of PyTorch with the Performance of FlashAttention",
+      "url": "https://pytorch.org/blog/flexattention/",
+      "topics": [
+        "score_mod与mask_mod区别",
+        "整块跳过",
+        "构建与复用开销"
+      ]
+    },
+    {
+      "title": "NVIDIA Model Optimizer: Diffusers quantization examples",
+      "url": "https://github.com/NVIDIA/Model-Optimizer/blob/main/examples/diffusers/README.md",
+      "topics": [
+        "FLUX/SD3 PTQ",
+        "BF16基线",
+        "格式与后端",
+        "量化校准"
+      ]
+    },
+    {
+      "title": "Q-DiT: Accurate Post-Training Quantization for Diffusion Transformers",
+      "url": "https://arxiv.org/abs/2406.17343",
+      "topics": [
+        "扩散Transformer时间变化",
+        "动态激活量化",
+        "量化粒度"
+      ]
+    },
+    {
+      "title": "CUDA Runtime API：Synchronization Behavior",
+      "url": "https://docs.nvidia.com/cuda/cuda-runtime-api/api-sync-behavior.html"
+    },
+    {
+      "title": "CUDA Programming Guide",
+      "url": "https://docs.nvidia.com/cuda/cuda-programming-guide/"
+    },
+    {
+      "title": "Linux Kernel：NUMA Memory Policy",
+      "url": "https://docs.kernel.org/admin-guide/mm/numa_memory_policy.html"
+    },
+    {
+      "title": "Nsight Compute：Compute Triage Guide",
+      "url": "https://docs.nvidia.com/nsight-compute/ComputeTriage/index.html"
+    },
+    {
+      "title": "NVIDIA RTX Blackwell GPU Architecture v1.1",
+      "url": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf",
+      "topics": [
+        "Ada与RTX Blackwell",
+        "FP4/FP6",
+        "第五代Tensor Core",
+        "GDDR7"
+      ]
+    },
+    {
+      "title": "NVIDIA Blackwell Tuning Guide",
+      "url": "https://docs.nvidia.com/cuda/blackwell-tuning-guide/index.html",
+      "topics": [
+        "计算能力区别",
+        "B200内存",
+        "NVLink",
+        "兼容与调优"
+      ]
+    },
+    {
+      "title": "NVIDIA GB200 NVL72",
+      "url": "https://www.nvidia.com/en-us/data-center/gb200-nvl72/",
+      "topics": [
+        "数据中心产品",
+        "HBM",
+        "机架级互联"
+      ]
+    },
+    {
+      "title": "PyTorch 2.15：Understanding CUDA Memory Usage",
+      "url": "https://docs.pytorch.org/docs/2.15/torch_cuda_memory.html"
+    },
+    {
+      "title": "Custom C++ and CUDA Operators — PyTorch",
+      "url": "https://docs.pytorch.org/tutorials/advanced/cpp_custom_ops.html",
+      "topics": [
+        "CPU/CUDA实现",
+        "FakeTensor",
+        "autograd",
+        "opcheck",
+        "gradcheck"
+      ]
+    },
+    {
+      "title": "Registering a Dispatched Operator in C++ — PyTorch",
+      "url": "https://docs.pytorch.org/tutorials/advanced/dispatcher.html",
+      "topics": [
+        "Schema",
+        "dispatcher",
+        "dispatch key"
+      ]
+    },
+    {
+      "title": "torch.library — PyTorch 2.15",
+      "url": "https://docs.pytorch.org/docs/2.15/library.html",
+      "topics": [
+        "register_fake",
+        "register_autograd",
+        "opcheck"
+      ]
+    },
+    {
+      "title": "llama.h — llama.cpp pinned source",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/include/llama.h",
+      "topics": [
+        "逻辑批",
+        "微批",
+        "并行序列",
+        "llama_batch_ext"
+      ]
+    },
+    {
+      "title": "llama-server README — llama.cpp pinned source",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/tools/server/README.md",
+      "topics": [
+        "continuous batching",
+        "parallel",
+        "GGUF加载",
+        "offload",
+        "KV配置"
+      ]
+    },
+    {
+      "title": "llama-context.cpp — llama.cpp pinned source",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/src/llama-context.cpp",
+      "topics": [
+        "执行图复用",
+        "预留缓冲",
+        "微批执行"
+      ]
+    },
+    {
+      "title": "ggml-cuda.cu — llama.cpp pinned source",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/ggml/src/ggml-cuda/ggml-cuda.cu",
+      "topics": [
+        "CUDA Graph",
+        "多流",
+        "量化算子分发"
+      ]
+    },
+    {
+      "title": "ggml-common.h — llama.cpp pinned source",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/ggml/src/ggml-common.h",
+      "topics": [
+        "K-Quant结构",
+        "Q4_K",
+        "144字节",
+        "4.5bpw"
+      ]
+    },
+    {
+      "title": "ggml-quants.c — llama.cpp pinned source",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/ggml/src/ggml-quants.c",
+      "topics": [
+        "scale/min解包",
+        "Q4_K半字节布局",
+        "参数拟合",
+        "反量化"
+      ]
+    },
+    {
+      "title": "llama-quant.cpp — llama.cpp pinned source",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/src/llama-quant.cpp",
+      "topics": [
+        "Q4_K_M",
+        "混合张量精度"
+      ]
+    },
+    {
+      "title": "AI Infra 面试问题QA 总结——大模型推理（题目来源；作者张朱墨）",
+      "url": "https://zhuanlan.zhihu.com/p/2031444649823449112"
     }
   ]
 }

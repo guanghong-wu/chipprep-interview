@@ -90,6 +90,10 @@
     {
       "id": "19",
       "title": "百度训练加速岗位实战"
+    },
+    {
+      "id": "20",
+      "title": "推理与部署补充（知乎整理）"
     }
   ],
   "sections": [
@@ -691,6 +695,31 @@
       "id": "19.1",
       "chapterId": "19",
       "title": "基于百度JD设计的训练加速场景题"
+    },
+    {
+      "id": "20.1",
+      "chapterId": "20",
+      "title": "Transformer 基础"
+    },
+    {
+      "id": "20.4",
+      "chapterId": "20",
+      "title": "Flash Attention"
+    },
+    {
+      "id": "20.5",
+      "chapterId": "20",
+      "title": "量化"
+    },
+    {
+      "id": "20.6",
+      "chapterId": "20",
+      "title": "GPU / CUDA 优化"
+    },
+    {
+      "id": "20.7",
+      "chapterId": "20",
+      "title": "llama.cpp"
     }
   ],
   "questions": [
@@ -103983,9 +104012,791 @@
       "knowledge": [],
       "extension": [],
       "answerType": "experience"
+    },
+    {
+      "id": "20.1.5",
+      "chapterId": "20",
+      "sectionId": "20.1",
+      "title": "怎样手写支持 Prefill、增量 KV Cache 和掩码的多头注意力？",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q5",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q5",
+        "zhihu:q5"
+      ],
+      "articleQuestionNumber": 5,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q5（独立整理解析）",
+      "keywords": [
+        "手写MHA",
+        "KV Cache",
+        "Prefill",
+        "Cache Offset",
+        "布尔Mask",
+        "Padding",
+        "梯度等价"
+      ],
+      "baiduDimensions": [
+        "coding",
+        "memory",
+        "stability"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q5"
+      },
+      "references": [
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762"
+        },
+        {
+          "title": "Scaled dot product attention — PyTorch",
+          "url": "https://docs.pytorch.org/docs/2.15/generated/torch.nn.functional.scaled_dot_product_attention.html"
+        },
+        {
+          "title": "Hugging Face Transformers: How caching works",
+          "url": "https://huggingface.co/docs/transformers/main/cache_explanation"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.4.15",
+      "chapterId": "20",
+      "sectionId": "20.4",
+      "title": "FlashAttention 1、2、3、4 分别优化什么，适用硬件如何区分？",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q15",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q15",
+        "zhihu:q15"
+      ],
+      "articleQuestionNumber": 15,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q15（独立整理解析）",
+      "keywords": [
+        "FlashAttention",
+        "IO优化",
+        "Online Softmax",
+        "Warp划分",
+        "Hopper",
+        "Blackwell",
+        "异步流水"
+      ],
+      "baiduDimensions": [
+        "performance",
+        "memory",
+        "foundation"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q15"
+      },
+      "references": [
+        {
+          "title": "Dao-AILab flash-attention official repository",
+          "url": "https://github.com/Dao-AILab/flash-attention"
+        },
+        {
+          "title": "FlashAttention",
+          "url": "https://arxiv.org/abs/2205.14135"
+        },
+        {
+          "title": "FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning",
+          "url": "https://arxiv.org/abs/2307.08691"
+        },
+        {
+          "title": "FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision",
+          "url": "https://arxiv.org/abs/2407.08608"
+        },
+        {
+          "title": "FlashAttention-4: Algorithm and Kernel Pipelining Co-Design for Asymmetric Hardware Scaling",
+          "url": "https://arxiv.org/html/2603.05451v1"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.4.16",
+      "chapterId": "20",
+      "sectionId": "20.4",
+      "title": "不规则注意力 Mask 怎样实现正确，什么时候能真正加速？",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q16",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q16",
+        "zhihu:q16"
+      ],
+      "articleQuestionNumber": 16,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q16（独立整理解析）",
+      "keywords": [
+        "不规则Mask",
+        "FlexAttention",
+        "BlockMask",
+        "块稀疏",
+        "NaN",
+        "后端回退"
+      ],
+      "baiduDimensions": [
+        "performance",
+        "coding",
+        "stability"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q16"
+      },
+      "references": [
+        {
+          "title": "PyTorch FlexAttention and BlockMask documentation",
+          "url": "https://docs.pytorch.org/docs/2.15/nn.attention.flex_attention.html"
+        },
+        {
+          "title": "FlexAttention: The Flexibility of PyTorch with the Performance of FlashAttention",
+          "url": "https://pytorch.org/blog/flexattention/"
+        },
+        {
+          "title": "Scaled dot product attention — PyTorch",
+          "url": "https://docs.pytorch.org/docs/2.15/generated/torch.nn.functional.scaled_dot_product_attention.html"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.5.26",
+      "chapterId": "20",
+      "sectionId": "20.5",
+      "title": "BF16 的 Flow Matching 或扩散 Transformer 怎样制定量化方案？",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q26",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q26",
+        "zhihu:q26"
+      ],
+      "articleQuestionNumber": 26,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q26（独立整理解析）",
+      "keywords": [
+        "Flow Matching",
+        "扩散Transformer",
+        "BF16",
+        "PTQ",
+        "时间步校准",
+        "混合精度",
+        "QAT"
+      ],
+      "baiduDimensions": [
+        "performance",
+        "memory",
+        "multimodal"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q26"
+      },
+      "references": [
+        {
+          "title": "Flow Matching for Generative Modeling",
+          "url": "https://arxiv.org/abs/2210.02747"
+        },
+        {
+          "title": "NVIDIA Model Optimizer: Diffusers quantization examples",
+          "url": "https://github.com/NVIDIA/Model-Optimizer/blob/main/examples/diffusers/README.md"
+        },
+        {
+          "title": "Q-DiT: Accurate Post-Training Quantization for Diffusion Transformers",
+          "url": "https://arxiv.org/abs/2406.17343"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.6.37",
+      "chapterId": "20",
+      "sectionId": "20.6",
+      "title": "CPU到GPU的数据怎样搬运，异步拷贝何时能与计算重叠？",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q37",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q37",
+        "zhihu:q37"
+      ],
+      "articleQuestionNumber": 37,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q37（独立整理解析）",
+      "keywords": [
+        "H2D",
+        "DMA",
+        "Pinned Memory",
+        "cudaMemcpyAsync",
+        "CUDA Stream",
+        "生命周期"
+      ],
+      "baiduDimensions": [
+        "performance",
+        "memory",
+        "coding",
+        "stability"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q37"
+      },
+      "references": [
+        {
+          "title": "CUDA Runtime API：Synchronization Behavior",
+          "url": "https://docs.nvidia.com/cuda/cuda-runtime-api/api-sync-behavior.html"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        },
+        {
+          "title": "PyTorch — CUDA Semantics and Memory Management",
+          "url": "https://docs.pytorch.org/docs/2.15/notes/cuda.html"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.6.38",
+      "chapterId": "20",
+      "sectionId": "20.6",
+      "title": "CPU和GPU的存储层次如何比较，访问快慢由什么决定？",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q38",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q38",
+        "zhihu:q38"
+      ],
+      "articleQuestionNumber": 38,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q38（独立整理解析）",
+      "keywords": [
+        "Memory Hierarchy",
+        "L1/L2",
+        "Shared Memory",
+        "NUMA",
+        "Unified Memory",
+        "一致性"
+      ],
+      "baiduDimensions": [
+        "foundation",
+        "memory",
+        "performance"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q38"
+      },
+      "references": [
+        {
+          "title": "CUDA Programming Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-programming-guide/"
+        },
+        {
+          "title": "Linux Kernel：NUMA Memory Policy",
+          "url": "https://docs.kernel.org/admin-guide/mm/numa_memory_policy.html"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.6.39",
+      "chapterId": "20",
+      "sectionId": "20.6",
+      "title": "怎样优化GPU上的RMSNorm，并验证归约、带宽和融合收益？",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q39",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q39",
+        "zhihu:q39"
+      ],
+      "articleQuestionNumber": 39,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q39（独立整理解析）",
+      "keywords": [
+        "RMSNorm",
+        "Reduction",
+        "Warp Shuffle",
+        "FP32 Accumulation",
+        "Register Pressure",
+        "Operator Fusion"
+      ],
+      "baiduDimensions": [
+        "memory",
+        "performance",
+        "coding"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q39"
+      },
+      "references": [
+        {
+          "title": "Root Mean Square Layer Normalization",
+          "url": "https://arxiv.org/abs/1910.07467"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        },
+        {
+          "title": "Nsight Compute：Compute Triage Guide",
+          "url": "https://docs.nvidia.com/nsight-compute/ComputeTriage/index.html"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.6.40",
+      "chapterId": "20",
+      "sectionId": "20.6",
+      "title": "用Nsight Compute分析算子时，怎样把指标变成可验证的优化动作？",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q40",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q40",
+        "zhihu:q40"
+      ],
+      "articleQuestionNumber": 40,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q40（独立整理解析）",
+      "keywords": [
+        "Nsight Compute",
+        "Nsight Systems",
+        "Eligible Warps",
+        "Scoreboard",
+        "SOL",
+        "性能闭环"
+      ],
+      "baiduDimensions": [
+        "performance",
+        "coding",
+        "memory"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q40"
+      },
+      "references": [
+        {
+          "title": "Nsight Compute Profiling Guide",
+          "url": "https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html"
+        },
+        {
+          "title": "Nsight Compute：Compute Triage Guide",
+          "url": "https://docs.nvidia.com/nsight-compute/ComputeTriage/index.html"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.6.41",
+      "chapterId": "20",
+      "sectionId": "20.6",
+      "title": "GPU的latency-bound与occupancy是什么关系，为什么占用率高也可能很慢？",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q41",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q41",
+        "zhihu:q41"
+      ],
+      "articleQuestionNumber": 41,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q41（独立整理解析）",
+      "keywords": [
+        "Latency Bound",
+        "Occupancy",
+        "Eligible Warp",
+        "ILP",
+        "Spill",
+        "CUDA Graph"
+      ],
+      "baiduDimensions": [
+        "performance",
+        "memory",
+        "coding"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q41"
+      },
+      "references": [
+        {
+          "title": "Nsight Compute：Compute Triage Guide",
+          "url": "https://docs.nvidia.com/nsight-compute/ComputeTriage/index.html"
+        },
+        {
+          "title": "Nsight Compute Profiling Guide",
+          "url": "https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html"
+        },
+        {
+          "title": "CUDA Programming Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-programming-guide/"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.6.42",
+      "chapterId": "20",
+      "sectionId": "20.6",
+      "title": "从 Ada 迁移到 Blackwell，怎样按具体 GPU 判断硬件与软件变化",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q42",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q42",
+        "zhihu:q42"
+      ],
+      "articleQuestionNumber": 42,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q42（独立整理解析）",
+      "keywords": [
+        "Ada",
+        "Blackwell",
+        "RTX",
+        "B200与GB200",
+        "FP4与FP6",
+        "Tensor Core",
+        "软件适配"
+      ],
+      "baiduDimensions": [
+        "foundation",
+        "performance",
+        "memory"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q42"
+      },
+      "references": [
+        {
+          "title": "NVIDIA RTX Blackwell GPU Architecture v1.1",
+          "url": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf"
+        },
+        {
+          "title": "NVIDIA Blackwell Tuning Guide",
+          "url": "https://docs.nvidia.com/cuda/blackwell-tuning-guide/index.html"
+        },
+        {
+          "title": "NVIDIA GB200 NVL72",
+          "url": "https://www.nvidia.com/en-us/data-center/gb200-nvl72/"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.6.45",
+      "chapterId": "20",
+      "sectionId": "20.6",
+      "title": "PyTorch显存缓存分配器怎样复用内存，为什么删除Tensor后显存不立即下降？",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q45",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q45",
+        "zhihu:q45"
+      ],
+      "articleQuestionNumber": 45,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q45（独立整理解析）",
+      "keywords": [
+        "Caching Allocator",
+        "Allocated/Reserved",
+        "cudaMallocAsync",
+        "record_stream",
+        "Memory Snapshot",
+        "显存生命周期"
+      ],
+      "baiduDimensions": [
+        "memory",
+        "stability",
+        "coding",
+        "performance"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q45"
+      },
+      "references": [
+        {
+          "title": "PyTorch — CUDA Semantics and Memory Management",
+          "url": "https://docs.pytorch.org/docs/2.15/notes/cuda.html"
+        },
+        {
+          "title": "PyTorch 2.15：Understanding CUDA Memory Usage",
+          "url": "https://docs.pytorch.org/docs/2.15/torch_cuda_memory.html"
+        },
+        {
+          "title": "CUDA Programming Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-programming-guide/"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.6.46",
+      "chapterId": "20",
+      "sectionId": "20.6",
+      "title": "PyTorch 自定义算子怎样完成注册、求导、编译接入与验收",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q46",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q46",
+        "zhihu:q46"
+      ],
+      "articleQuestionNumber": 46,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q46（独立整理解析）",
+      "keywords": [
+        "自定义算子",
+        "dispatcher",
+        "CPU与CUDA",
+        "FakeTensor",
+        "autograd",
+        "opcheck",
+        "torch.compile"
+      ],
+      "baiduDimensions": [
+        "coding",
+        "performance",
+        "stability"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q46"
+      },
+      "references": [
+        {
+          "title": "Custom C++ and CUDA Operators — PyTorch",
+          "url": "https://docs.pytorch.org/tutorials/advanced/cpp_custom_ops.html"
+        },
+        {
+          "title": "Registering a Dispatched Operator in C++ — PyTorch",
+          "url": "https://docs.pytorch.org/tutorials/advanced/dispatcher.html"
+        },
+        {
+          "title": "torch.library — PyTorch 2.15",
+          "url": "https://docs.pytorch.org/docs/2.15/library.html"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.7.48",
+      "chapterId": "20",
+      "sectionId": "20.7",
+      "title": "llama.cpp 的 Token 批、物理微批和并行序列有什么区别",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q48",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q48",
+        "zhihu:q48"
+      ],
+      "articleQuestionNumber": 48,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q48（独立整理解析）",
+      "keywords": [
+        "llama.cpp",
+        "n_batch",
+        "n_ubatch",
+        "parallel sequences",
+        "continuous batching",
+        "KV容量"
+      ],
+      "baiduDimensions": [
+        "performance",
+        "memory",
+        "distributed"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q48"
+      },
+      "references": [
+        {
+          "title": "llama.h — llama.cpp pinned source",
+          "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/include/llama.h"
+        },
+        {
+          "title": "llama-server README — llama.cpp pinned source",
+          "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/tools/server/README.md"
+        },
+        {
+          "title": "llama-context.cpp — llama.cpp pinned source",
+          "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/src/llama-context.cpp"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.7.49",
+      "chapterId": "20",
+      "sectionId": "20.7",
+      "title": "llama.cpp 如何从加载、内存、调度与后端降低推理开销",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q49",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q49",
+        "zhihu:q49"
+      ],
+      "articleQuestionNumber": 49,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q49（独立整理解析）",
+      "keywords": [
+        "GGUF",
+        "mmap",
+        "offload",
+        "量化后端",
+        "图与缓冲复用",
+        "KV缓存",
+        "TTFT与TPOT"
+      ],
+      "baiduDimensions": [
+        "performance",
+        "memory",
+        "stability"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q49"
+      },
+      "references": [
+        {
+          "title": "llama-server README — llama.cpp pinned source",
+          "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/tools/server/README.md"
+        },
+        {
+          "title": "llama-context.cpp — llama.cpp pinned source",
+          "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/src/llama-context.cpp"
+        },
+        {
+          "title": "ggml-cuda.cu — llama.cpp pinned source",
+          "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/ggml/src/ggml-cuda/ggml-cuda.cu"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
+    },
+    {
+      "id": "20.7.50",
+      "chapterId": "20",
+      "sectionId": "20.7",
+      "title": "K-Quant 家族如何编码，Q4_K 的位布局与混合预设怎样区分",
+      "sourceId": "zhihu-inference-2031444649823449112",
+      "sourceKey": "zhihu:2031444649823449112:q50",
+      "sourceAliases": [
+        "zhihu:2031444649823449112:q50",
+        "zhihu:q50"
+      ],
+      "articleQuestionNumber": 50,
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理文章 · 原文Q50（独立整理解析）",
+      "keywords": [
+        "K-Quant",
+        "Q4_K",
+        "scale与min",
+        "半字节打包",
+        "4.5bpw",
+        "Q4_K_M",
+        "加权误差"
+      ],
+      "baiduDimensions": [
+        "foundation",
+        "memory",
+        "coding"
+      ],
+      "detailRef": {
+        "file": "details/zhihu-inference.json",
+        "key": "zhihu:2031444649823449112:q50"
+      },
+      "references": [
+        {
+          "title": "ggml-common.h — llama.cpp pinned source",
+          "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/ggml/src/ggml-common.h"
+        },
+        {
+          "title": "ggml-quants.c — llama.cpp pinned source",
+          "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/ggml/src/ggml-quants.c"
+        },
+        {
+          "title": "llama-quant.cpp — llama.cpp pinned source",
+          "url": "https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/src/llama-quant.cpp"
+        }
+      ],
+      "followups": [],
+      "answer": [],
+      "interpretation": [],
+      "knowledge": [],
+      "extension": []
     }
   ],
-  "version": "knowledge-v6-baidu-r1",
+  "version": "knowledge-v7-zhihu",
   "sourceDocuments": [
     {
       "id": "chip-architecture-pdf",
@@ -104040,6 +104851,18 @@
       "questionCount": 8,
       "url": "https://talent.baidu.com/jobs/detail/INTERN/cadd3159-4c7b-4d27-af33-6cd73d916954",
       "provenance": "据官方J107176 JD设计，不声称为已考原题"
+    },
+    {
+      "id": "zhihu-inference-2031444649823449112",
+      "title": "AI Infra 面试问题QA 总结——大模型推理",
+      "type": "curated-zhihu-question-mapping",
+      "questionCount": 15,
+      "coveredPromptCount": 52,
+      "reusedExercises": 28,
+      "url": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "author": "张朱墨",
+      "editedAt": "2026-04-25T23:51:00+08:00",
+      "provenance": "仅整理问题并独立编写解析；未声明为百度同岗原题；同义题复用现有题号。"
     }
   ],
   "learningPaths": [
@@ -105920,7 +106743,7 @@
       "jdCode": "J107176",
       "jdUrl": "https://talent.baidu.com/jobs/detail/INTERN/cadd3159-4c7b-4d27-af33-6cd73d916954",
       "checkedAt": "2026-12-04",
-      "description": "按官方JD准备后训练、数据与评测、分布式训练、显存通信和性能排查，再补多模态与视频场景。核心必练按准备顺序编排，扩展题用于查漏补缺。",
+      "description": "按官方JD准备后训练、数据与评测、分布式训练及性能排查；扩展题加入知乎推理52问的去重练习，可单独学习或自测。知乎原作者未说明具体公司，作为推理与部署补充。",
       "coreQuestionIds": [
         "18.2.17",
         "18.2.18",
@@ -106305,7 +107128,39 @@
         "18.20.67",
         "18.20.207",
         "18.20.245",
-        "18.20.247"
+        "18.20.247",
+        "18.17.28",
+        "18.17.174",
+        "20.1.5",
+        "18.13.29",
+        "20.4.15",
+        "18.16.14",
+        "20.4.16",
+        "18.3.13",
+        "18.3.33",
+        "18.3.14",
+        "18.3.18",
+        "20.5.26",
+        "18.3.17",
+        "17.3.4",
+        "20.6.37",
+        "18.20.37",
+        "20.6.38",
+        "5.1.10",
+        "1.1.1",
+        "20.6.39",
+        "20.6.40",
+        "17.3.1",
+        "20.6.41",
+        "20.6.42",
+        "20.6.45",
+        "9.4.6",
+        "20.6.46",
+        "20.7.48",
+        "20.7.49",
+        "18.3.15",
+        "20.7.50",
+        "16.5.1"
       ],
       "dimensions": [
         {
@@ -106444,7 +107299,8 @@
           ],
           "limitations": "标题明确2025春招，百度段写3.27与3.31；据该明确年份上下文记录面试日期。 页面显示2025-04-17编辑时间，原始发布时间未确认，故publishDate留空。 ac.nowcoder与现代discuss链接为同一作者同一汇总，不能算作两份独立样本。 只归因百度小节；文中美团的MHA/GRPO、阿里国际的稳定Softmax等不能移花接木。 “CUDA手写All-Reduce”未给题干与同步范围，不据此断言要求实现完整跨GPU集合通信。 文中硬件固定时延、公司评价及个人结果不进入标准答案或岗位概率判断。"
         }
-      ]
+      ],
+      "articleCollectionId": "zhihu-inference-2031444649823449112"
     }
   ],
   "repoCoverage": {
@@ -114517,5 +115373,2436 @@
       }
     ],
     "codeExecution": "来源代码仅作文本审阅，未执行；网站中的新写参考实现另作CPU正确性验证。"
+  },
+  "articleCollections": [
+    {
+      "url": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "title": "AI Infra 面试问题QA 总结——大模型推理",
+      "author": "张朱墨",
+      "editedAt": "2026-04-25T23:51:00+08:00",
+      "retrievedAt": "2026-12-04",
+      "companyClaim": "作者未在文中说明具体公司，不视为百度同岗原题",
+      "questionCount": 52,
+      "numberSequence": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        53
+      ],
+      "missingOriginalNumbers": [
+        52
+      ],
+      "sections": [
+        "Transformer 基础",
+        "大模型推理流程",
+        "Attention 与 KV Cache",
+        "Flash Attention",
+        "量化",
+        "GPU / CUDA 优化",
+        "llama.cpp",
+        "数据表示"
+      ],
+      "contentSha256": "253ea0cf40b4da0d97b179f6c26c0df9808885067d0b19c7c8e7c56f00b34cd0",
+      "id": "zhihu-inference-2031444649823449112",
+      "coveredQuestionCount": 52,
+      "items": [
+        {
+          "originalNumber": 1,
+          "title": "经典Transformer有哪些模块，Encoder、Decoder和现代变体怎样区分？",
+          "section": "Transformer 基础",
+          "primaryQuestionId": "18.17.28",
+          "questionIds": [
+            "18.17.28"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "已读直答及详解，覆盖嵌入/位置、编码器自注意力与FFN、解码器因果/交叉注意力、残差归一化、词表输出和Decoder-only边界，可完整回答介绍型问题。"
+        },
+        {
+          "originalNumber": 2,
+          "title": "Embedding怎样把token ID变成向量，位于模型流程的哪一段？",
+          "section": "Transformer 基础",
+          "primaryQuestionId": "18.17.174",
+          "questionIds": [
+            "18.17.174",
+            "18.17.171"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "主问给出text→pieces→ids→E[ids]及查表后结合位置再进网络；支持问解释V×d参数表、查行和梯度。共同覆盖定义、位置和与Tokenizer的分工，不混成上下文化句向量。"
+        },
+        {
+          "originalNumber": 3,
+          "title": "自注意力为什么需要位置信息，位置编码补足了什么？",
+          "section": "Transformer 基础",
+          "primaryQuestionId": "18.1.6",
+          "questionIds": [
+            "18.1.6"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "详解明确纯内容注意力的置换等变性、因果可见性的例外、绝对位置表与正弦编码、顺序/距离及长度边界，覆盖为什么需要和带来什么好处。"
+        },
+        {
+          "originalNumber": 4,
+          "title": "分词器怎样学习规则并把文本编码为模型输入？",
+          "section": "Transformer 基础",
+          "primaryQuestionId": "18.17.174",
+          "questionIds": [
+            "18.17.174",
+            "18.1.19"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "主问覆盖规范化、预切分、子词、特殊标记、ID及Embedding接口；支持问实质解释BPE训练/推理、WordPiece、Unigram和SentencePiece层级，不仅列算法名。"
+        },
+        {
+          "originalNumber": 5,
+          "title": "实现多头注意力，并让因果掩码与历史KV缓存正确配合。",
+          "section": "Transformer 基础",
+          "primaryQuestionId": "20.1.5",
+          "questionIds": [
+            "20.1.5",
+            "18.12.22",
+            "18.12.27"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "按已定新增Q5执行；既有MHA与KV生成题可作基础，但不将两个独立示例自动视为原文含past_key_value/use_cache接口的同一完整实现。"
+        },
+        {
+          "originalNumber": 6,
+          "title": "在相同模型宽度下，多头与单头注意力有什么能力和成本差异？",
+          "section": "Transformer 基础",
+          "primaryQuestionId": "18.1.3",
+          "questionIds": [
+            "18.1.3"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "已核对其详解与多头别名正文，说明分头投影、多个注意力分布与输出融合，固定D时四投影参数约4D²，且头数增加不保证更好；完整覆盖比较与收益。"
+        },
+        {
+          "originalNumber": 7,
+          "title": "Attention和FFN分别处理什么信息，为何需要同时存在？",
+          "section": "Transformer 基础",
+          "primaryQuestionId": "18.1.4",
+          "questionIds": [
+            "18.1.4",
+            "18.17.28"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "主问明确注意力混合跨位置关系、FFN按位置共享权重做非线性特征变换，含普通FFN与SwiGLU结构；支持问串起它们在block中的职责。"
+        },
+        {
+          "originalNumber": 8,
+          "title": "深层大模型怎样诊断并缓解梯度消失和爆炸？",
+          "section": "Transformer 基础",
+          "primaryQuestionId": "18.17.2",
+          "questionIds": [
+            "18.17.2"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "详解有雅可比连乘、分层激活/梯度/更新比定位、初始化/残差/归一化、学习率和裁剪，以及loss scaling与结构性消失的区别，足以覆盖整问。"
+        },
+        {
+          "originalNumber": 9,
+          "title": "文本输入后，分词、模型前向与自回归生成怎样连接？",
+          "section": "大模型推理流程",
+          "primaryQuestionId": "18.17.28",
+          "questionIds": [
+            "18.17.28",
+            "18.17.174",
+            "18.3.1",
+            "18.1.23"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "合读覆盖编码和Embedding、block与LM词表投影、Prefill建立KV、Decode增量迭代、采样/贪心及停止规则。已存在完整流程材料，也避免原文把最高概率选择当作唯一生成策略。"
+        },
+        {
+          "originalNumber": 10,
+          "title": "第一个生成token从哪个位置的表示产生，怎样选出？",
+          "section": "大模型推理流程",
+          "primaryQuestionId": "18.3.1",
+          "questionIds": [
+            "18.3.1",
+            "18.17.28",
+            "18.1.23"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "主问详解直接写首个输出来自Prefill末尾logits；结构问补hidden state到词表线性投影，采样问补greedy/temperature/top-k/top-p，完整覆盖原文的具体子链路。"
+        },
+        {
+          "originalNumber": 11,
+          "title": "Prefill与Decode为什么分离，KV交接和系统代价是什么？",
+          "section": "大模型推理流程",
+          "primaryQuestionId": "18.3.12",
+          "questionIds": [
+            "18.3.12"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "PD主问详解包含资源需求与干扰、独立池调度、KV传输/重分片下界、位置/布局一致和共置可能更优的条件；比仅按阶段贴compute/memory标签更完整。"
+        },
+        {
+          "originalNumber": 12,
+          "title": "KV Cache缓存什么、避免哪些重算，复杂度和显存怎样理解？",
+          "section": "Attention 与 KV Cache",
+          "primaryQuestionId": "18.3.2",
+          "questionIds": [
+            "18.3.2",
+            "18.1.1"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "主问详解给历史K/V复用机制及完整容量变量，不把注意力输出当缓存；支持问区分全序列与单步解码复杂度。可纠正原文把整段生成无条件说成O(n)的过度简化。"
+        },
+        {
+          "originalNumber": 13,
+          "title": "除基本缓存外，怎样从结构、分配、复用和压缩优化KV？",
+          "section": "Attention 与 KV Cache",
+          "primaryQuestionId": "18.13.29",
+          "questionIds": [
+            "18.13.29"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "已展开该复合题全部16节：包含MQA/GQA、Paged块池/共享CoW、连续批处理、兼容前缀复用、KV量化、H₂O与StreamingLLM驱逐及质量边界，覆盖原文列举的全部主要路线。"
+        },
+        {
+          "originalNumber": 14,
+          "title": "FlashAttention优化什么开销，tiling、在线Softmax与重算怎样协作？",
+          "section": "Flash Attention",
+          "primaryQuestionId": "18.1.10",
+          "questionIds": [
+            "18.1.10",
+            "18.17.112"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "主问详解覆盖IO目标、片上分块/融合、反向重算及保持稠密语义；支持问有m/l/o在线合并公式和空块处理。不是只有三代名称或单一Softmax公式。"
+        },
+        {
+          "originalNumber": 15,
+          "title": "FlashAttention各代分别怎样改变算法组织与硬件流水？",
+          "section": "Flash Attention",
+          "primaryQuestionId": "20.4.15",
+          "questionIds": [
+            "20.4.15",
+            "18.1.10",
+            "18.16.14"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "按已定新增Q15执行；现有详解实质覆盖FA1/2与Hopper FA3，不能据标题或FA3硬件流水把原文FA4/Blackwell子问判为已有。"
+        },
+        {
+          "originalNumber": 16,
+          "title": "不规则或随机attention mask怎样表达，何时能跳块并提速？",
+          "section": "Flash Attention",
+          "primaryQuestionId": "20.4.16",
+          "questionIds": [
+            "20.4.16",
+            "18.17.112",
+            "18.4.43"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "按已定新增Q16执行；现有在线归约与稀疏连接题只是基础，未完整给出FlexAttention mask_mod/BlockMask、部分块与全屏蔽行的实现和效能条件。"
+        },
+        {
+          "originalNumber": 17,
+          "title": "实现FlashAttention时，数值、分块、反向和形状边界难在哪里？",
+          "section": "Flash Attention",
+          "primaryQuestionId": "18.17.112",
+          "questionIds": [
+            "18.17.112",
+            "18.1.10",
+            "18.5.8"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "在线合并问解释数值稳定、向量累加与全屏蔽边界；FA主问解释反向重算和dtype/head/mask/dropout支持；GEMM详解补tile、寄存器/shared/occupancy和尾块取舍，合读覆盖原文各项实现难点。"
+        },
+        {
+          "originalNumber": 18,
+          "title": "除FlashAttention外，有哪些注意力结构、稀疏计算或KV管理的论文路线？",
+          "section": "Flash Attention",
+          "primaryQuestionId": "18.4.43",
+          "questionIds": [
+            "18.4.43",
+            "18.1.9",
+            "18.1.11",
+            "18.3.9"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "原题为开放式论文举例，现有NSA/窗口与块选择、MQA/GQA、PagedAttention、H₂O/StreamingLLM的机制和成本可作完整比较。不同路线保持或改变信息集合的边界已有解释；Flex专项另按Q16新增，不要求把原答所有示例名当作必须逐项详解的固定清单。"
+        },
+        {
+          "originalNumber": 19,
+          "title": "模型量化怎样用有限码值近似原张量，尺度和零点怎样工作？",
+          "section": "量化",
+          "primaryQuestionId": "18.3.13",
+          "questionIds": [
+            "18.3.13"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "已读映射、round/clip、反量化公式、对称/非对称、分组、量化轴、尾部与全零范围保护，完整覆盖原理而非只说FP32转INT8。"
+        },
+        {
+          "originalNumber": 20,
+          "title": "量化希望改善哪些资源指标，为何压缩比不是固定加速或能效倍数？",
+          "section": "量化",
+          "primaryQuestionId": "18.3.33",
+          "questionIds": [
+            "18.3.33",
+            "18.4.6"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "详解有权重字节/元数据算例、KV余量、带宽与端到端成本；支持问用Roofline/Amdahl解释收益条件。原文把低位搬运等同固定4倍能效不构成需要照抄的知识要求。"
+        },
+        {
+          "originalNumber": 21,
+          "title": "量化可按阶段、对象、数值格式、尺度和粒度怎样分类？",
+          "section": "量化",
+          "primaryQuestionId": "18.2.29",
+          "questionIds": [
+            "18.2.29",
+            "18.3.13",
+            "18.4.5",
+            "18.4.4",
+            "18.4.48"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "已核对主问PTQ/QAT、GPTQ/AWQ/SmoothQuant与格式/运行库层级，支持题分别补对称/非对称及粒度、静态/运行时尺度、整数/FP/MX、敏感层混合精度，合并覆盖分类各维。"
+        },
+        {
+          "originalNumber": 22,
+          "title": "权重和激活的尺度何时确定，静态与动态量化如何选择？",
+          "section": "量化",
+          "primaryQuestionId": "18.4.5",
+          "questionIds": [
+            "18.4.5",
+            "18.4.15",
+            "18.3.13"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "校准详解明确权重固定可统计、激活随输入变化及运行时更新部分尺度/静态校准漂移；FP8题进一步解释当前/历史尺度和块粒度，量化题给对象与轴。可回答尺度来源和运行时选择，不继承“权重只能静态、激活只能动态”的硬划分。"
+        },
+        {
+          "originalNumber": 23,
+          "title": "为什么选择weight-only或权重加激活量化，计算路径有何区别？",
+          "section": "量化",
+          "primaryQuestionId": "18.4.16",
+          "questionIds": [
+            "18.4.16",
+            "18.2.29",
+            "18.4.6"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "W4A16详解实质解释低位权重解包/尺度/片上反量化、较高精度矩阵路径，并比较额外激活低位要求；方法问补W/A对象与SmoothQuant，速度问说明weight-only亦可能减少带宽并提速，覆盖原问且纠正原文绝对化结论。"
+        },
+        {
+          "originalNumber": 24,
+          "title": "量化实践可能在哪些环节出错，应怎样用证据定位和验证修复？",
+          "section": "量化",
+          "primaryQuestionId": "18.4.5",
+          "questionIds": [
+            "18.4.5",
+            "18.3.14",
+            "18.4.48",
+            "19.1.8"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "已读离群值拉粗MinMax、百分位/校准分布、GPTQ/AWQ/SmoothQuant及逐层恢复精度消融；项目题提供真实经历与基线证据组织。技术问题有覆盖，个人踩坑事实须由本人填写，不编造项目或成绩。"
+        },
+        {
+          "originalNumber": 25,
+          "title": "量化、剪枝和蒸馏分别改什么，训练需求和部署收益怎样比较？",
+          "section": "量化",
+          "primaryQuestionId": "18.3.18",
+          "questionIds": [
+            "18.3.18",
+            "18.2.29"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "蒸馏详解直接比较训练目标迁移、低位表示和删除/置零结构及组合成本；PTQ/QAT题补量化是否需要训练。已有材料也避免把所有剪枝都说成必然改变稠密张量拓扑或必然加速。"
+        },
+        {
+          "originalNumber": 26,
+          "title": "对经过结构修改、以BF16训练的Flow Matching模型怎样设计量化流程？",
+          "section": "量化",
+          "primaryQuestionId": "20.5.26",
+          "questionIds": [
+            "20.5.26",
+            "18.2.29",
+            "18.4.5",
+            "18.4.20"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "按已定新增Q26执行；现有PTQ/QAT与校准详解可复用基础，但没有覆盖该生成模型的时间步/噪声、速度场、分支与迭代采样误差的特定验收。"
+        },
+        {
+          "originalNumber": 27,
+          "title": "INT8量化质量明显下降时，怎样分因诊断并选择补救？",
+          "section": "量化",
+          "primaryQuestionId": "18.4.48",
+          "questionIds": [
+            "18.4.48",
+            "18.4.5",
+            "18.4.20",
+            "18.3.14"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "详解联合覆盖实现/校准分布、单层恢复识别敏感位置、更细粒度与离群缩放、混合精度及必要时QAT，含质量与实际内核成本验证，不能只一律转QAT。"
+        },
+        {
+          "originalNumber": 28,
+          "title": "为什么考虑INT4，容量与带宽收益在哪些负载下成立？",
+          "section": "量化",
+          "primaryQuestionId": "18.4.6",
+          "questionIds": [
+            "18.4.6",
+            "18.3.33",
+            "18.4.16"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "已有十六转四位本体/元数据账本、解码权重带宽、W4A16反量化和硬件约束，足以解释选择动机和误差/速度取舍。没有沿用“4B必然能在4GB运行”的无前提断言。"
+        },
+        {
+          "originalNumber": 29,
+          "title": "INT4怎样影响运行显存和端到端时延，为什么不总按位宽同比提速？",
+          "section": "量化",
+          "primaryQuestionId": "18.3.33",
+          "questionIds": [
+            "18.3.33",
+            "18.4.16",
+            "18.4.6"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "实质覆盖权重本体+尺度/零点/未量化层、KV/工作区、融合解包与先展开到显存的区别、Roofline及Amdahl；可定量说明显存与时延，非仅压缩倍数关键词。"
+        },
+        {
+          "originalNumber": 30,
+          "title": "FP8有哪些数值与缩放要点，训练和推理需要哪些条件？",
+          "section": "量化",
+          "primaryQuestionId": "18.4.4",
+          "questionIds": [
+            "18.4.4",
+            "18.4.15",
+            "18.2.5"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "格式题比较E4M3/E5M2及特殊值变体，尺度题讲amax、延迟/块缩放、推理与训练差异，混合精度题讲内核/硬件和稳定验证，覆盖介绍型问题并纠正“几乎无需校准”泛化。"
+        },
+        {
+          "originalNumber": 31,
+          "title": "量化权重从存储码值到矩阵运算经历哪些转换与累加？",
+          "section": "量化",
+          "primaryQuestionId": "18.4.16",
+          "questionIds": [
+            "18.4.16",
+            "18.3.13",
+            "18.4.4"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "已有码值/scale/zero-point映射、低位打包布局、片上解包/反量化、高精度或低位矩阵路径与累加检查，可完整回答一般计算流程。原答Q4_K的具体字段布局另由计划Q50覆盖，不将某一后端当作通用实现。"
+        },
+        {
+          "originalNumber": 32,
+          "title": "如何设定量化可接受质量门槛，并定位退化出现在哪层或子分布？",
+          "section": "量化",
+          "primaryQuestionId": "18.3.17",
+          "questionIds": [
+            "18.3.17",
+            "18.4.48",
+            "18.4.7",
+            "18.4.8"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "量化验收题含格式检查、层输出误差、PPL与任务、多语言/长文/代码切片及性能同口径；支持题给跨层传播、恢复精度消融和阈值依据，完整覆盖接受标准与定位。"
+        },
+        {
+          "originalNumber": 33,
+          "title": "GPU矩阵乘怎样优化，如何区分计算、访存与调度瓶颈？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "18.5.8",
+          "questionIds": [
+            "18.5.8",
+            "18.5.4",
+            "18.5.7"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "GEMM详解和教学CUDA代码覆盖shared/寄存器tile、合并访存、Tensor Core、双缓冲、形状尾部与同步；支持题提供Roofline和bank/global事务分析，覆盖优化手段与瓶颈判断。"
+        },
+        {
+          "originalNumber": 34,
+          "title": "GEMM的M、N、K三个维度分别怎样分块和累计？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "18.5.8",
+          "questionIds": [
+            "18.5.8"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "已核对其A[M,K]、B[K,N]、输出矩形block与K段加载/寄存器累加的详解和CUDA教学实现，含尾块填零及所有线程跨屏障，确实覆盖三维分块而非只有tiling名称。"
+        },
+        {
+          "originalNumber": 35,
+          "title": "Shared-memory bank conflict怎样形成，广播和布局改进有哪些条件？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "18.5.7",
+          "questionIds": [
+            "18.5.7",
+            "17.3.4"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "完整讲不同地址竞争bank、同字广播、访问宽度/事务和padding/swizzle；岗位补充题给32位bank字宽下同字内读取例外，避免原文把所有同bank访问都判成冲突。"
+        },
+        {
+          "originalNumber": 36,
+          "title": "计算受限与带宽受限怎样判断，Prefill/Decode为什么不能固定贴标签？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "18.5.4",
+          "questionIds": [
+            "18.5.4",
+            "18.3.1"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "MFU/Roofline详解有FLOPs/字节算术强度与计算/带宽上界；阶段题有负载、批量、KV和通信改变瓶颈的具体解释，已能完整回答且不把其他延迟/同步因素排除。"
+        },
+        {
+          "originalNumber": 37,
+          "title": "CPU数据怎样传入GPU，pinned内存、DMA和异步拷贝有哪些前提？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "20.6.37",
+          "questionIds": [
+            "20.6.37",
+            "18.20.37"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "已读数据管道详解和SSD前缀恢复：有锁页缓冲、异步传输与GDS特例，但只是部分支持，不能用存储→GPU的GDS路线替代普通Host→Device说明。"
+        },
+        {
+          "originalNumber": 38,
+          "title": "CPU与GPU各级存储的角色、共享范围和性能目标怎样比较？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "20.6.38",
+          "questionIds": [
+            "20.6.38",
+            "5.1.10",
+            "1.1.1"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "GPU寄存器/shared/L1/L2/显存与吞吐导向已有详解，旧题也有cache与scratchpad区分及CPU目标，但不足以拼出完整CPU/GPU层次对照。"
+        },
+        {
+          "originalNumber": 39,
+          "title": "怎样优化RMSNorm的GPU归约、内存流量和融合，如何验证瓶颈？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "20.6.39",
+          "questionIds": [
+            "20.6.39",
+            "18.12.24",
+            "18.5.7"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "已有数学公式、CPU参考/梯度、平方归约与残差融合语义、寄存器及宽度提示，但不是完整RMSNorm GPU优化答案。"
+        },
+        {
+          "originalNumber": 40,
+          "title": "使用Nsight Compute时应看哪些指标，怎样从指标形成可验证的优化动作？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "20.6.40",
+          "questionIds": [
+            "20.6.40",
+            "17.3.1",
+            "18.5.4",
+            "18.5.7"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "现有题讲Systems/Compute分工、低扰动计时与总体瓶颈闭环，有零散带宽、bank和occupancy概念；未给出完整NCU指标诊断链。"
+        },
+        {
+          "originalNumber": 41,
+          "title": "Latency-bound与带宽受限有什么区别，occupancy怎样帮助或损害延迟隐藏？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "20.6.41",
+          "questionIds": [
+            "20.6.41",
+            "18.5.1",
+            "18.5.7"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "短答明确occupancy定义、寄存器溢出和不一定越高越好，GPU详解也提warp切换与依赖链；只覆盖占用率基础部分。"
+        },
+        {
+          "originalNumber": 42,
+          "title": "从Ada产品迁移到Blackwell时，如何按具体SKU核对软硬件变化？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "20.6.42",
+          "questionIds": [
+            "20.6.42",
+            "18.5.2"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "按已定新增Q42执行；现有硬件题建立SKU/板型/精度/互联核对方法，但具体产品范围止于A100/H100/H800/4090，未完整覆盖Blackwell。"
+        },
+        {
+          "originalNumber": 43,
+          "title": "端侧受限设备与云端GPU推理在资源、后端和验收上有什么差异？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "18.4.47",
+          "questionIds": [
+            "18.4.47",
+            "18.5.20",
+            "18.5.1"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "端云题详解含容量、KV、功耗散热、持续运行、CPU/GPU/NPU算子覆盖、回退/拷贝和GGUF边界，系统题补冷启动/弱网/云协同。可完整比较，不采用“NPU都无SIMT/端侧都不是算力瓶颈”的绝对化。"
+        },
+        {
+          "originalNumber": 44,
+          "title": "怎样用真实项目说明减少数据搬运并提高速度的方法和证据？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "19.1.8",
+          "questionIds": [
+            "19.1.8",
+            "18.5.21",
+            "18.5.8",
+            "18.13.29",
+            "18.3.33"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "项目主问提供基线/瓶颈/改动/消融/端到端验证与真实性框架；支持正文分别覆盖供数预取与异步拷贝、tile/融合、KV块池复用和量化字节收益。是方法与真实经历组织的完整材料，不代编用户已做过的项目。"
+        },
+        {
+          "originalNumber": 45,
+          "title": "PyTorch缓存分配器怎样申请、复用和回收显存，异步执行怎样影响生命周期？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "20.6.45",
+          "questionIds": [
+            "20.6.45",
+            "19.1.6",
+            "9.4.6"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "现有显存排查有allocated/reserved、活跃引用、碎片和empty_cache限制，旧内存池题有复用原则；尚不是PyTorch allocator完整机制说明。"
+        },
+        {
+          "originalNumber": 46,
+          "title": "怎样开发并验证PyTorch自定义算子，何时需要CUDA或Triton扩展？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "20.6.46",
+          "questionIds": [
+            "20.6.46",
+            "18.5.9",
+            "18.5.8"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "按已定新增Q46执行；已有Triton抽象/GEMM代码不等于完整PyTorch自定义算子注册、调度、元信息及求导集成。"
+        },
+        {
+          "originalNumber": 47,
+          "title": "怎样介绍性能建模经历，并通过分层激活统计定位可优化环节？",
+          "section": "GPU / CUDA 优化",
+          "primaryQuestionId": "19.1.8",
+          "questionIds": [
+            "19.1.8",
+            "18.4.5",
+            "18.4.7",
+            "18.4.48"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "主问有Roofline/通信模型、实测校准、消融和真实职责边界；支持题实质包含分布/离群值统计、逐层输出/注意力比较、恢复高精度敏感层与任务验证。原文该题为待补思路且未要求手写hook，不将缺少hook代码硬判知识缺口。"
+        },
+        {
+          "originalNumber": 48,
+          "title": "llama.cpp是否支持多序列和批处理，API与服务调度怎样区分？",
+          "section": "llama.cpp",
+          "primaryQuestionId": "20.7.48",
+          "questionIds": [
+            "20.7.48",
+            "18.3.4",
+            "18.5.17"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "按已定新增Q48执行；现有批处理/连续调度为通用引擎知识，不能据此推定llama_batch、n_batch/n_ubatch或server并行槽位的具体语义。"
+        },
+        {
+          "originalNumber": 49,
+          "title": "llama.cpp除内核外，还能怎样从加载、内存、缓存和后端降低延迟？",
+          "section": "llama.cpp",
+          "primaryQuestionId": "20.7.49",
+          "questionIds": [
+            "20.7.49",
+            "18.4.47",
+            "18.3.15",
+            "18.3.4"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "按已定新增Q49执行并合并覆盖Q51；现有GGUF/端云/批处理只覆盖共性，没有完整llama.cpp的mmap、offload、图/工作缓冲及缓存部署细节。"
+        },
+        {
+          "originalNumber": 50,
+          "title": "K-Quant如何组织块、尺度和码值，Q4_K格式与混合预设有什么区别？",
+          "section": "llama.cpp",
+          "primaryQuestionId": "20.7.50",
+          "questionIds": [
+            "20.7.50",
+            "18.4.16",
+            "18.3.13"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "按已定新增Q50执行；既有W4A16和线性/分组量化有通用尺度与解包基础，未覆盖ggml特定block_q4_K字段、真实打包与Q4_K_M预设。"
+        },
+        {
+          "originalNumber": 51,
+          "title": "llama.cpp有哪些可复用的工程设计技巧，它们分别优化什么？",
+          "section": "llama.cpp",
+          "primaryQuestionId": "20.7.49",
+          "questionIds": [
+            "20.7.49",
+            "18.4.47",
+            "18.3.15"
+          ],
+          "coverageMode": "completed",
+          "coverageNote": "按根端已定Q49合并稿覆盖此问，不另算一篇新增详解；现有格式/端侧材料只覆盖部分，尚不能把通用GGUF概念当成llama.cpp所有技巧的完整答案。"
+        },
+        {
+          "originalNumber": 53,
+          "title": "运算量FLOPs、运算速率FLOP/s与业务吞吐量分别表示什么？",
+          "section": "数据表示",
+          "primaryQuestionId": "18.5.4",
+          "questionIds": [
+            "18.5.4",
+            "16.5.1",
+            "18.3.24"
+          ],
+          "coverageMode": "reused",
+          "coverageNote": "基础题明确FLOPs为指定任务工作量、FLOP/s为速率；MFU题给计算速率/峰值与token吞吐换算的具体算例；服务题明确输入/输出tokens/s和请求口径，完整覆盖三者区别且不把实测速率限定成理论峰值。"
+        }
+      ],
+      "primaryQuestionIds": [
+        "18.17.28",
+        "18.17.174",
+        "18.1.6",
+        "20.1.5",
+        "18.1.3",
+        "18.1.4",
+        "18.17.2",
+        "18.3.1",
+        "18.3.12",
+        "18.3.2",
+        "18.13.29",
+        "18.1.10",
+        "20.4.15",
+        "20.4.16",
+        "18.17.112",
+        "18.4.43",
+        "18.3.13",
+        "18.3.33",
+        "18.2.29",
+        "18.4.5",
+        "18.4.16",
+        "18.3.18",
+        "20.5.26",
+        "18.4.48",
+        "18.4.6",
+        "18.4.4",
+        "18.3.17",
+        "18.5.8",
+        "18.5.7",
+        "18.5.4",
+        "20.6.37",
+        "20.6.38",
+        "20.6.39",
+        "20.6.40",
+        "20.6.41",
+        "20.6.42",
+        "18.4.47",
+        "19.1.8",
+        "20.6.45",
+        "20.6.46",
+        "20.7.48",
+        "20.7.49",
+        "20.7.50"
+      ],
+      "questionIds": [
+        "18.17.28",
+        "18.17.174",
+        "18.17.171",
+        "18.1.6",
+        "18.1.19",
+        "20.1.5",
+        "18.12.22",
+        "18.12.27",
+        "18.1.3",
+        "18.1.4",
+        "18.17.2",
+        "18.3.1",
+        "18.1.23",
+        "18.3.12",
+        "18.3.2",
+        "18.1.1",
+        "18.13.29",
+        "18.1.10",
+        "18.17.112",
+        "20.4.15",
+        "18.16.14",
+        "20.4.16",
+        "18.4.43",
+        "18.5.8",
+        "18.1.9",
+        "18.1.11",
+        "18.3.9",
+        "18.3.13",
+        "18.3.33",
+        "18.4.6",
+        "18.2.29",
+        "18.4.5",
+        "18.4.4",
+        "18.4.48",
+        "18.4.15",
+        "18.4.16",
+        "18.3.14",
+        "19.1.8",
+        "18.3.18",
+        "20.5.26",
+        "18.4.20",
+        "18.2.5",
+        "18.3.17",
+        "18.4.7",
+        "18.4.8",
+        "18.5.4",
+        "18.5.7",
+        "17.3.4",
+        "20.6.37",
+        "18.20.37",
+        "20.6.38",
+        "5.1.10",
+        "1.1.1",
+        "20.6.39",
+        "18.12.24",
+        "20.6.40",
+        "17.3.1",
+        "20.6.41",
+        "18.5.1",
+        "20.6.42",
+        "18.5.2",
+        "18.4.47",
+        "18.5.20",
+        "18.5.21",
+        "20.6.45",
+        "19.1.6",
+        "9.4.6",
+        "20.6.46",
+        "18.5.9",
+        "20.7.48",
+        "18.3.4",
+        "18.5.17",
+        "20.7.49",
+        "18.3.15",
+        "20.7.50",
+        "16.5.1",
+        "18.3.24"
+      ],
+      "newKnowledgeCount": 15,
+      "reusedExerciseCount": 28,
+      "previewOnly": false
+    }
+  ],
+  "articleAnswerOverlays": {
+    "18.17.28": {
+      "title": "Transformer的架构与文本生成流程怎样连接？",
+      "shortAnswer": "经典Transformer由Encoder和Decoder堆叠：前者用自注意力与FFN编码输入，后者增加因果自注意力和读取编码结果的交叉注意力，子层配合残差与归一化；常见生成LLM只保留Decoder-only结构。文本先分词成ID并查Embedding，位置机制提供顺序信息；Prefill并行处理提示、建立KV，末尾表示经词表投影得到下一token分布，再按贪心或采样选token，随后逐步Decode并更新KV，直到EOS或长度上限。",
+      "explanation": "架构说明每层怎样处理信息，生成流程说明这些层怎样反复运行。提示中的位置已经全部已知，可以一次处理；后续token尚未生成，必须一轮接一轮。Encoder、Decoder是经典结构的划分，不能据此认定所有大模型都有两套网络。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-a.json",
+          "key": "repo:A:q28",
+          "title": "经典 Transformer 由哪些模块组成，数据如何完整流过模型？"
+        },
+        {
+          "file": "details/repo-a.json",
+          "key": "repo:A:q174",
+          "title": "Tokenizer 怎样把文本变成 token，再交给 Embedding？"
+        },
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q1",
+          "title": "Prefill 与 Decode 有何不同，瓶颈为什么不总是固定的？"
+        },
+        {
+          "file": "details/repo-01.json",
+          "key": "repo:01:q23",
+          "title": "常见解码策略如何影响确定性、质量和多样性？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.17.174",
+        "18.3.1",
+        "18.1.23"
+      ],
+      "references": [
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762"
+        },
+        {
+          "title": "Hugging Face LLM Course: Transformer Architectures",
+          "url": "https://huggingface.co/learn/llm-course/en/chapter1/6"
+        },
+        {
+          "title": "Hugging Face Byte-Pair Encoding tokenization",
+          "url": "https://huggingface.co/learn/llm-course/en/chapter6/5"
+        },
+        {
+          "title": "SentencePiece: A simple and language independent subword tokenizer and detokenizer for Neural Text Processing",
+          "url": "https://arxiv.org/abs/1808.06226"
+        },
+        {
+          "title": "PyTorch Embedding",
+          "url": "https://docs.pytorch.org/docs/2.15/generated/torch.nn.Embedding.html"
+        },
+        {
+          "title": "FlashAttention",
+          "url": "https://arxiv.org/abs/2205.14135"
+        },
+        {
+          "title": "Orca: A Distributed Serving System for Transformer-Based Generative Models",
+          "url": "https://www.usenix.org/conference/osdi22/presentation/yu"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        },
+        {
+          "title": "Hugging Face Transformers — Generation Configuration",
+          "url": "https://huggingface.co/docs/transformers/en/main_classes/text_generation"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q1 / Q9"
+    },
+    "18.17.174": {
+      "title": "Tokenizer与Embedding怎样把文本送入Transformer？",
+      "shortAnswer": "Tokenizer按规范化、预切分和子词规则把文本变成token ID，并处理特殊标记和mask；BPE学习高频片段的合并顺序，WordPiece和Unigram采用不同的词表与切分机制，SentencePiece是可承载子词算法的工具。Embedding随后按ID查询V×d的可学习矩阵，得到各token的d维入口向量，再交给带位置机制的网络。token未必等于字或词，ID不自带语义距离，训练和部署的词表、ID及模板必须对应。",
+      "explanation": "分词器决定一句话拆成哪些编号，嵌入层负责把编号变成能参与计算的向量。查表向量只是入口，经过注意力等网络后才形成随上下文变化的表示。换分词器会改变编号含义与长度，不能只替换词表文件而继续沿用原模型。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-a.json",
+          "key": "repo:A:q174",
+          "title": "Tokenizer 怎样把文本变成 token，再交给 Embedding？"
+        },
+        {
+          "file": "details/repo-a.json",
+          "key": "repo:A:q171",
+          "title": "Embedding 层怎样从 ID 查向量并参与训练？"
+        },
+        {
+          "file": "details/repo-01.json",
+          "key": "repo:01:q19",
+          "title": "BPE、WordPiece、Unigram 与 SentencePiece 有什么区别？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.17.171",
+        "18.1.19"
+      ],
+      "references": [
+        {
+          "title": "Hugging Face Byte-Pair Encoding tokenization",
+          "url": "https://huggingface.co/learn/llm-course/en/chapter6/5"
+        },
+        {
+          "title": "SentencePiece: A simple and language independent subword tokenizer and detokenizer for Neural Text Processing",
+          "url": "https://arxiv.org/abs/1808.06226"
+        },
+        {
+          "title": "PyTorch Embedding",
+          "url": "https://docs.pytorch.org/docs/2.15/generated/torch.nn.Embedding.html"
+        },
+        {
+          "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+          "url": "https://aclanthology.org/N19-1423/"
+        },
+        {
+          "title": "Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks",
+          "url": "https://arxiv.org/abs/1908.10084"
+        },
+        {
+          "title": "Neural Machine Translation of Rare Words with Subword Units",
+          "url": "https://arxiv.org/abs/1508.07909"
+        },
+        {
+          "title": "Google's Neural Machine Translation System: Bridging the Gap between Human and Machine Translation",
+          "url": "https://arxiv.org/abs/1609.08144"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q2 / Q4"
+    },
+    "18.1.6": {
+      "title": "Transformer为什么需要位置信息？",
+      "shortAnswer": "不含位置或其他顺序结构的内容自注意力具有置换等变性，输入换序主要让输出跟着换序，难以表达依赖先后和距离的关系。位置机制补充这些线索：绝对编码可把可学习或正弦位置向量加到Embedding，相对位置方法则在注意力中表达位置间关系，并非都把位置向量加在入口。因果mask本身带有顺序约束，但不等于显式位置总能省略；位置编号、padding与KV缓存要一致，能算更长位置也不保证超出训练长度仍可靠。",
+      "explanation": "只知道有哪些词，和知道谁在谁前面，是不同的信息。位置机制把顺序或距离纳入计算，却不负责保证模型理解所有长距离关系；生成时若缓存的位置编号错了，即使每个张量形状正确，注意力结果也可能改变。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-01.json",
+          "key": "repo:01:q6",
+          "title": "Transformer 为什么需要位置编码，绝对位置编码怎么做？"
+        }
+      ],
+      "relatedQuestionIds": [],
+      "references": [
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762"
+        },
+        {
+          "title": "RoFormer: Enhanced Transformer with Rotary Position Embedding",
+          "url": "https://arxiv.org/abs/2104.09864"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q3"
+    },
+    "18.1.3": {
+      "title": "多头注意力相比单头增加了什么能力和成本？",
+      "shortAnswer": "多头注意力让不同投影子空间各自产生注意力分布，并行保留多种位置关系，再拼接经输出投影融合；每个头仍按mask读取允许的序列，不是把token分成互不相见的几段。固定总宽度D、H个头各宽D/H时，标准Q/K/V和输出权重合计约4D²，增加头数不会同比增参，但会改变注意力中间量和内核形状。头之间可能冗余，也没有固定语义职责，单头更宽不等于自然复制多组独立分布，收益需同预算验证。",
+      "explanation": "一组注意力分布只给出一种加权汇总，多头能在同一层保留几种汇总结果，再由后续投影组合。头多也会使每头变窄，并增加某些运行开销，所以不能按头数判断模型一定更强，或认定某个头必然专管语法。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-01.json",
+          "key": "repo:01:q3",
+          "title": "多头注意力有什么作用，参数量如何估算？"
+        }
+      ],
+      "relatedQuestionIds": [],
+      "references": [
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762"
+        },
+        {
+          "title": "GQA: Training Generalized Multi-Query Transformer Models",
+          "url": "https://arxiv.org/abs/2305.13245"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q6"
+    },
+    "18.1.4": {
+      "title": "Attention与FFN各自做什么，为什么需要配合？",
+      "shortAnswer": "Attention根据当前内容建立位置间的权重，让一个token读取其他允许位置的信息；FFN对每个位置的特征做共享参数的非线性变换，本身不直接混合不同token。经典FFN通常先扩维、激活再降回模型宽度，门控变体如SwiGLU还增加乘性分支；两者分别承担跨位置交互和位置内特征加工，并配合残差与归一化堆深。FFN逐位置不代表各层输出互不相关，因为它接收的表示已通过注意力包含上下文。",
+      "explanation": "注意力先把与当前位置有关的内容汇集过来，FFN再加工这份表示。同一层FFN对所有位置使用相同参数，但各位置输入不同，所以结果也不同。增加FFN宽度或使用门控会改变预算，不能只凭结构更复杂就认定收益更大。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-01.json",
+          "key": "repo:01:q4",
+          "title": "FFN 为什么扩维，SwiGLU 的 8/3 比例从哪里来？"
+        },
+        {
+          "file": "details/repo-a.json",
+          "key": "repo:A:q28",
+          "title": "经典 Transformer 由哪些模块组成，数据如何完整流过模型？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.17.28"
+      ],
+      "references": [
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762"
+        },
+        {
+          "title": "GLU Variants Improve Transformer",
+          "url": "https://arxiv.org/abs/2002.05202"
+        },
+        {
+          "title": "Hugging Face LLM Course: Transformer Architectures",
+          "url": "https://huggingface.co/learn/llm-course/en/chapter1/6"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q7"
+    },
+    "18.17.2": {
+      "title": "大模型怎样诊断和处理梯度消失与爆炸？",
+      "shortAnswer": "反向梯度经过多层雅可比连乘，某些方向持续缩小会难以学习，持续放大会导致异常更新或溢出。先用固定样本观察分层激活、梯度范数、非有限值和更新相对参数的比例，排除mask、计算图、数据与优化器错误；再调整初始化、残差与归一化、学习率和数值路径。全局范数裁剪约束过大梯度，不能恢复消失信号；FP16损失缩放主要处理表示下溢，累积结束后先反缩放再裁剪，最终以稳定性和同质量训练成本验收。",
+      "explanation": "梯度小可能是已经接近目标，也可能是信号传不回来，不能只看一个数值就决定放大学习率。裁剪是限制已经算出的过大更新，缩放是帮助低精度表示小数，两者解决的问题不同，也都不能替代检查最早出错的层。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-a.json",
+          "key": "repo:A:q2",
+          "title": "梯度消失和梯度爆炸为何发生，应该怎样定位与缓解？"
+        }
+      ],
+      "relatedQuestionIds": [],
+      "references": [
+        {
+          "title": "Understanding the difficulty of training deep feedforward neural networks",
+          "url": "https://proceedings.mlr.press/v9/glorot10a.html"
+        },
+        {
+          "title": "PyTorch 2.15: torch.nn.init",
+          "url": "https://docs.pytorch.org/docs/2.15/nn.init.html"
+        },
+        {
+          "title": "Deep Residual Learning for Image Recognition",
+          "url": "https://arxiv.org/abs/1512.03385"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q8"
+    },
+    "18.3.1": {
+      "title": "第一个生成token从哪里来，选出后又发生什么？",
+      "shortAnswer": "对常见Decoder-only模型，Prefill先对整段提示做因果前向并保存历史KV；取输入最后有效位置的隐藏状态，经LM Head投影到词表得到下一token的logits，再按贪心或温度、Top-k、Top-p等配置选出第一个生成token。它来自提示前向的预测，不是从KV里直接取出，也不必固定选最高概率。若继续生成，才把刚选出的token送入下一轮，计算它的Q/K/V并追加缓存；EOS或长度限制决定何时停止，批量padding须按真实有效位置处理。",
+      "explanation": "每个位置训练时都学着预测它后面的token，因此提示末尾的表示正好能预测第一个新token。采样出的token要到下一轮输入后才有自己的层内KV；不能把“已经选中了这个词”和“模型已经处理过这个词”混为同一步。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q1",
+          "title": "Prefill 与 Decode 有何不同，瓶颈为什么不总是固定的？"
+        },
+        {
+          "file": "details/repo-a.json",
+          "key": "repo:A:q28",
+          "title": "经典 Transformer 由哪些模块组成，数据如何完整流过模型？"
+        },
+        {
+          "file": "details/repo-01.json",
+          "key": "repo:01:q23",
+          "title": "常见解码策略如何影响确定性、质量和多样性？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.17.28",
+        "18.1.23"
+      ],
+      "references": [
+        {
+          "title": "FlashAttention",
+          "url": "https://arxiv.org/abs/2205.14135"
+        },
+        {
+          "title": "Orca: A Distributed Serving System for Transformer-Based Generative Models",
+          "url": "https://www.usenix.org/conference/osdi22/presentation/yu"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        },
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762"
+        },
+        {
+          "title": "Hugging Face LLM Course: Transformer Architectures",
+          "url": "https://huggingface.co/learn/llm-course/en/chapter1/6"
+        },
+        {
+          "title": "Hugging Face Transformers — Generation Configuration",
+          "url": "https://huggingface.co/docs/transformers/en/main_classes/text_generation"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q10"
+    },
+    "18.3.12": {
+      "title": "Prefill与Decode分离能改善什么，需要付出什么代价？",
+      "shortAnswer": "PD分离把预填充与逐token解码放到不同资源池，减少长Prefill对正在出字请求的干扰，并分别优化TTFT和逐字延迟。Prefill常有较大矩阵计算，Decode常受权重/KV搬运影响，但具体瓶颈随批量、长度和并行改变。分离后需传输KV及请求状态，保持模型、位置、布局与分片兼容，并计入网络、排队、重分片和容量成本；可尝试重叠与负载感知调度，最终比较同资源和SLA下的达标吞吐，短请求或低负载未必获益。",
+      "explanation": "把两种工作分开能减少互相抢占，但交接资料本身也耗时。只有隔离带来的收益超过KV搬运与调度成本，拆池才有意义；因此不能只看到Prefill和Decode特点不同，就断言分离一定更快或更省卡。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q12",
+          "title": "PD 分离为何有效，Mooncake 增加了什么设计？"
+        }
+      ],
+      "relatedQuestionIds": [],
+      "references": [
+        {
+          "title": "DistServe: Disaggregating Prefill and Decoding for Goodput-optimized LLM Serving",
+          "url": "https://arxiv.org/abs/2401.09670"
+        },
+        {
+          "title": "Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving",
+          "url": "https://arxiv.org/abs/2407.00079"
+        },
+        {
+          "title": "vLLM — Disaggregated Prefilling",
+          "url": "https://docs.vllm.ai/en/latest/features/disagg_prefill/"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q11"
+    },
+    "18.3.2": {
+      "title": "KV Cache复用什么，怎样理解它的计算和显存代价？",
+      "shortAnswer": "因果增量生成时，历史token每层的K/V不会因追加新token而改变，因此可以缓存；新token只计算自己的Q/K/V，再读取历史K/V完成注意力，而不是缓存并直接复用所有历史注意力输出。常规逻辑容量约2LBT·Hkv·d·s，分别对应层数、序列数、历史长度、KV头数、头维和元素字节数，还需加元数据与工作区。缓存避免历史投影和层计算重做，但单步注意力仍随历史长度增长，整段生成不能因此直接说成总O(T)。",
+      "explanation": "缓存是用存储换重复计算，省下的是已经处理过的历史状态，不是让新词不再看历史。上下文越长、并发越大，缓存也越大；即使权重放得下，剩余空间和KV带宽仍可能先限制可承诺的服务能力。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q2",
+          "title": "KV Cache 如何计算，Llama 2 70B 在 A100 80GB 上能放多少？"
+        },
+        {
+          "file": "details/repo-01.json",
+          "key": "repo:01:q1",
+          "title": "Self-Attention 如何计算，时间和空间复杂度是多少？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.1.1"
+      ],
+      "references": [
+        {
+          "title": "Llama 2: Open Foundation and Fine-Tuned Chat Models",
+          "url": "https://arxiv.org/abs/2307.09288"
+        },
+        {
+          "title": "NVIDIA A100 Tensor Core GPU Data Sheet — SXM and PCIe",
+          "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/a100/pdf/nvidia-a100-datasheet-us-nvidia-1758950-r4-web.pdf"
+        },
+        {
+          "title": "GQA: Training Generalized Multi-Query Transformer Models",
+          "url": "https://arxiv.org/abs/2305.13245"
+        },
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q12"
+    },
+    "18.13.29": {
+      "title": "KV Cache怎样从结构、分配、复用与压缩四方面优化？",
+      "shortAnswer": "MQA/GQA减少KV头，从结构上缩小状态，但改造已有模型可能需要继续训练；PagedAttention用块池和映射减少连续分配浪费，并可共享兼容前缀，连续批处理则在迭代边界调度请求。KV量化减少每状态字节，需内核支持并验证长上下文误差；H₂O、StreamingLLM等保留或驱逐部分历史，会改变后续可访问信息。前缀复用要求token、位置、模型等兼容，分页不等于无损压缩，须分别比较容量、带宽、命中、质量和SLA。",
+      "explanation": "这些方法减少的对象不同：有的减少KV头，有的减少分配空洞，有的复用重复前缀，有的降低精度或丢弃历史。单独装得下更多请求，不代表同一请求一定更快；删掉旧KV后也不能继续宣称保留了完整历史证据。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-13.json",
+          "key": "repo:13:case3:q6",
+          "title": "KV Cache 优化方法？"
+        }
+      ],
+      "relatedQuestionIds": [],
+      "references": [
+        {
+          "title": "Fast Transformer Decoding: One Write-Head is All You Need",
+          "url": "https://arxiv.org/abs/1911.02150"
+        },
+        {
+          "title": "GQA: Training Generalized Multi-Query Transformer Models",
+          "url": "https://arxiv.org/abs/2305.13245"
+        },
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762"
+        },
+        {
+          "title": "PagedAttention paper",
+          "url": "https://arxiv.org/abs/2309.06180"
+        },
+        {
+          "title": "Automatic Prefix Caching — vLLM",
+          "url": "https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/"
+        },
+        {
+          "title": "Orca: A Distributed Serving System for Transformer-Based Generative Models",
+          "url": "https://www.usenix.org/conference/osdi22/presentation/yu"
+        },
+        {
+          "title": "vLLM — Quantized KV Cache",
+          "url": "https://docs.vllm.ai/en/latest/features/quantization/quantized_kvcache/"
+        },
+        {
+          "title": "KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache",
+          "url": "https://arxiv.org/abs/2402.02750"
+        },
+        {
+          "title": "NVIDIA Transformer Engine — Low Precision Training Introduction",
+          "url": "https://docs.nvidia.com/deeplearning/transformer-engine-releases/release-2.15/user-guide/features/low_precision_training/introduction/introduction.html"
+        },
+        {
+          "title": "H₂O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+          "url": "https://arxiv.org/abs/2306.14048"
+        },
+        {
+          "title": "Efficient Streaming Language Models with Attention Sinks",
+          "url": "https://arxiv.org/abs/2309.17453"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q13"
+    },
+    "18.1.10": {
+      "title": "FlashAttention怎样用分块、在线Softmax与重算减少开销？",
+      "shortAnswer": "FlashAttention按GPU存储层次分块加载Q/K/V，在片上融合分数、Softmax和加权求和，避免把完整T×T注意力矩阵反复写回HBM。每行保留最大值m、指数和l及未归一化输出和o，新块按公共最大值重缩放后合并，最终取o/l；反向利用少量统计重算局部概率，少存中间激活。它保持稠密注意力的数学目标，浮点顺序可有差异，主要降低IO与实现开销，并未把全部稠密配对计算降成线性，收益仍受形状与硬件约束。",
+      "explanation": "全行Softmax不必先把所有分数存下来，分块统计在共同尺度下仍能正确合并。省显存和外存往返的代价之一，是反向补算部分结果；这种重算不等于使用近似或稀疏注意力，也不保证任意小张量都能加速。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-01.json",
+          "key": "repo:01:q10",
+          "title": "FlashAttention 的原理是什么，三代各改进了什么？"
+        },
+        {
+          "file": "details/repo-a.json",
+          "key": "repo:A:q112",
+          "title": "如何推导 FlashAttention 的在线 Softmax 与分块合并公式？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.17.112"
+      ],
+      "references": [
+        {
+          "title": "FlashAttention",
+          "url": "https://arxiv.org/abs/2205.14135"
+        },
+        {
+          "title": "FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning",
+          "url": "https://arxiv.org/abs/2307.08691"
+        },
+        {
+          "title": "FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision",
+          "url": "https://arxiv.org/abs/2407.08608"
+        },
+        {
+          "title": "Scaled dot product attention — PyTorch",
+          "url": "https://docs.pytorch.org/docs/2.15/generated/torch.nn.functional.scaled_dot_product_attention.html"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q14"
+    },
+    "18.17.112": {
+      "title": "FlashAttention实现的数值、资源与正确性难点在哪里？",
+      "shortAnswer": "难点首先是稳定合并在线Softmax：最大值变化时，分母和向量累加器都要重缩放，空块不能直接做负无穷相减，全屏蔽行需明确返回约定。其次是tile、warp分工与流水设计，要平衡寄存器、shared容量、矩阵指令和占用率，避免提高复用却引发溢出或等待。反向重算必须与前向的mask、缩放、dropout和统计一致，还要覆盖非整块、不同head维度及前向/梯度误差；正确后再用真实形状比较时间和峰值。",
+      "explanation": "在线公式算对只是第一步，GPU还需要在有限片上空间里把搬运、矩阵乘和归约排好。更大的块可能少搬数据，也可能让可驻留工作减少；边界或随机mask不一致，则会出现前向看似正常、梯度却错误的情况。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-a.json",
+          "key": "repo:A:q112",
+          "title": "如何推导 FlashAttention 的在线 Softmax 与分块合并公式？"
+        },
+        {
+          "file": "details/repo-01.json",
+          "key": "repo:01:q10",
+          "title": "FlashAttention 的原理是什么，三代各改进了什么？"
+        },
+        {
+          "file": "details/repo-05.json",
+          "key": "repo:05:q8",
+          "title": "手写 CUDA GEMM 怎样从正确分块走向高性能？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.1.10",
+        "18.5.8"
+      ],
+      "references": [
+        {
+          "title": "FlashAttention",
+          "url": "https://arxiv.org/abs/2205.14135"
+        },
+        {
+          "title": "Scaled dot product attention — PyTorch",
+          "url": "https://docs.pytorch.org/docs/2.15/generated/torch.nn.functional.scaled_dot_product_attention.html"
+        },
+        {
+          "title": "FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning",
+          "url": "https://arxiv.org/abs/2307.08691"
+        },
+        {
+          "title": "FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision",
+          "url": "https://arxiv.org/abs/2407.08608"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        },
+        {
+          "title": "NVIDIA CUTLASS — Efficient GEMM in CUDA",
+          "url": "https://docs.nvidia.com/cutlass/latest/media/docs/cpp/efficient_gemm.html"
+        },
+        {
+          "title": "NVIDIA Nsight Compute — Profiling Guide",
+          "url": "https://docs.nvidia.com/nsight-compute/ProfilingGuide/"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q17"
+    },
+    "18.4.43": {
+      "title": "除FlashAttention外，还有哪些注意力与KV加速路线？",
+      "shortAnswer": "可按改变对象介绍论文：MQA/GQA共享K/V头，减少缓存容量与读取；窗口、NSA等稀疏方案选择局部或重要块，真正跳过连接以减少工作，但改变可用信息与训练要求；PagedAttention改KV的物理分配和共享，并不自动减少注意力配对。H₂O或StreamingLLM进一步在预算内保留部分历史，需检查被驱逐证据造成的质量损失。比较时说明是结构、连接、精度还是内存管理优化，再对齐模型、长度、预算和硬件，不把不同机制的论文倍数直接相加。",
+      "explanation": "同叫Attention加速，有的方法让模型少保存或少读取数据，有的方法改变它能看见哪些位置，还有的方法只是把同样的数据放得更灵活。先说清优化对象和信息是否损失，才能判断能否组合，以及需要重新训练还是只更换运行时。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q43",
+          "title": "稀疏注意力有哪些路线，NSA 的原生训练与硬件对齐解决什么问题？"
+        },
+        {
+          "file": "details/repo-01.json",
+          "key": "repo:01:q9",
+          "title": "MHA、MQA、GQA 怎样权衡 KV Cache、吞吐和质量？"
+        },
+        {
+          "file": "details/repo-01.json",
+          "key": "repo:01:q11",
+          "title": "PagedAttention 如何管理 KV，vLLM 为什么能提高服务效率？"
+        },
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q9",
+          "title": "H₂O 与 StreamingLLM 怎样压缩历史缓存，有什么损失？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.1.9",
+        "18.1.11",
+        "18.3.9"
+      ],
+      "references": [
+        {
+          "title": "Native Sparse Attention: Hardware-Aligned and Natively Trainable Sparse Attention",
+          "url": "https://arxiv.org/abs/2502.11089"
+        },
+        {
+          "title": "Longformer: The Long-Document Transformer",
+          "url": "https://arxiv.org/abs/2004.05150"
+        },
+        {
+          "title": "FlashAttention",
+          "url": "https://arxiv.org/abs/2205.14135"
+        },
+        {
+          "title": "Fast Transformer Decoding: One Write-Head is All You Need",
+          "url": "https://arxiv.org/abs/1911.02150"
+        },
+        {
+          "title": "GQA: Training Generalized Multi-Query Transformer Models",
+          "url": "https://arxiv.org/abs/2305.13245"
+        },
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762"
+        },
+        {
+          "title": "PagedAttention paper",
+          "url": "https://arxiv.org/abs/2309.06180"
+        },
+        {
+          "title": "Automatic Prefix Caching — vLLM",
+          "url": "https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/"
+        },
+        {
+          "title": "Orca: A Distributed Serving System for Transformer-Based Generative Models",
+          "url": "https://www.usenix.org/conference/osdi22/presentation/yu"
+        },
+        {
+          "title": "H₂O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+          "url": "https://arxiv.org/abs/2306.14048"
+        },
+        {
+          "title": "Efficient Streaming Language Models with Attention Sinks",
+          "url": "https://arxiv.org/abs/2309.17453"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q18"
+    },
+    "18.3.13": {
+      "title": "量化怎样用尺度、零点和有限码值表示张量？",
+      "shortAnswer": "常见线性量化先用正尺度s把数值缩放，加零点z后取整并裁剪到码值范围，恢复时用x̂=s(q−z)，因此存在舍入和超范围截断误差。对称量化通常围绕零配置固定零点，非对称允许范围平移；每张量、通道或分组可使用不同尺度，粒度越细通常元数据和内核要求越高。权重、激活、KV和累加精度要分别说明，全零范围也需数值保护；量化后必须验证布局、尺度、质量和真实运算路径，位宽名称本身不构成收益保证。",
+      "explanation": "有限的整数格子只能近似原值，尺度决定格子间距，零点决定数值零对应哪个编号。范围太宽会让主体值分得很粗，太窄又会截掉重要大值；分组能改善局部分布适配，但不能免去元数据和实现成本。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q13",
+          "title": "对称、非对称以及不同粒度的量化如何区分？"
+        }
+      ],
+      "relatedQuestionIds": [],
+      "references": [
+        {
+          "title": "Hugging Face Transformers — Quantization Concepts",
+          "url": "https://huggingface.co/docs/transformers/main/quantization/concept_guide"
+        },
+        {
+          "title": "SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models",
+          "url": "https://arxiv.org/abs/2211.10438"
+        },
+        {
+          "title": "KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache",
+          "url": "https://arxiv.org/abs/2402.02750"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q19"
+    },
+    "18.3.33": {
+      "title": "量化和INT4怎样改善显存、数据搬运与端到端时延？",
+      "shortAnswer": "量化希望减少权重或其他状态的存储和搬运，并在匹配内核下改善速度、能耗或部署成本。权重从16位到4位，本体理想缩为四分之一，但尺度、零点、未量化层、高精度副本、KV和工作区不会同比缩小。小批量Decode若由权重读取主导，融合片上解包/反量化可能缩短时延；计算、KV或通信主导时收益有限，先展开到显存还可能增加流量与峰值。应固定质量、长度和SLA，分别测显存、TTFT/TPOT与有效吞吐，不按位宽承诺固定倍数。",
+      "explanation": "权重文件变小，和运行时全部内存变小，是两笔不同的账。少搬字节只有在这段搬运确实限制速度时才能明显省时；放大并发得到更高总吞吐，也可能让单个请求出字更慢，不能用一个压缩率代替所有结果。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q33",
+          "title": "量化能节省多少显存，为什么不一定同比省钱？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q6",
+          "title": "16 位权重降到 4 位为何不等于四倍加速？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q16",
+          "title": "W4A16 内核难在哪里，反量化耗时怎样评估？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.4.6",
+        "18.4.16"
+      ],
+      "references": [
+        {
+          "title": "Hugging Face Transformers — Quantization Concepts",
+          "url": "https://huggingface.co/docs/transformers/main/quantization/concept_guide"
+        },
+        {
+          "title": "vLLM — Quantized KV Cache",
+          "url": "https://docs.vllm.ai/en/latest/features/quantization/quantized_kvcache/"
+        },
+        {
+          "title": "vLLM — Benchmark Suites",
+          "url": "https://docs.vllm.ai/en/latest/benchmarking/"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        },
+        {
+          "title": "NVIDIA TensorRT LLM — Documentation",
+          "url": "https://nvidia.github.io/TensorRT-LLM/"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q20 / Q29"
+    },
+    "18.2.29": {
+      "title": "模型量化可以按哪些独立维度分类？",
+      "shortAnswer": "按阶段可分训练后量化PTQ与量化感知训练QAT；按对象可分weight-only、权重加激活以及单独的KV量化；按表示可分整数、低位浮点或共享块尺度，按映射又有对称/非对称、每张量/通道/分组。尺度可来自离线校准或运行时统计，敏感层可采用混合精度，这些维度能够组合。GPTQ、AWQ、SmoothQuant是不同处理方法，GGUF是容器格式，bitsandbytes是实现库，不能把它们和位宽或PTQ/QAT混成互斥的一列。",
+      "explanation": "分类要先说按什么标准，同一个模型可以同时是PTQ、INT4、分组、weight-only和部分层高精度。知道这些标签后还要核对尺度、布局和内核；仅说用了某个库或某种文件格式，仍不足以判断实际量化了哪些部分。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-02.json",
+          "key": "repo:02:q29",
+          "title": "QAT、PTQ 与常见量化方法、格式如何区分？"
+        },
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q13",
+          "title": "对称、非对称以及不同粒度的量化如何区分？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q5",
+          "title": "量化校准怎样做，MinMax、百分位、MSE、KL 各有什么局限？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q4",
+          "title": "INT8、FP8、FP4 与 MX 有何区别，低比特浮点是否必然占优？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q48",
+          "title": "哪些层应保留高精度，混合精度策略怎样确定？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.3.13",
+        "18.4.5",
+        "18.4.4",
+        "18.4.48"
+      ],
+      "references": [
+        {
+          "title": "Hugging Face Transformers — Quantization Concepts",
+          "url": "https://huggingface.co/docs/transformers/main/quantization/concept_guide"
+        },
+        {
+          "title": "SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models",
+          "url": "https://arxiv.org/abs/2211.10438"
+        },
+        {
+          "title": "GGML — GGUF File Format Specification",
+          "url": "https://github.com/ggml-org/ggml/blob/master/docs/gguf.md"
+        },
+        {
+          "title": "KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache",
+          "url": "https://arxiv.org/abs/2402.02750"
+        },
+        {
+          "title": "NVIDIA TensorRT — Working with Quantized Types",
+          "url": "https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/work-with-quantized-types.html"
+        },
+        {
+          "title": "Microscaling Data Formats for Deep Learning",
+          "url": "https://arxiv.org/abs/2310.10537"
+        },
+        {
+          "title": "NVIDIA Transformer Engine — Low Precision Training Introduction",
+          "url": "https://docs.nvidia.com/deeplearning/transformer-engine-releases/release-2.15/user-guide/features/low_precision_training/introduction/introduction.html"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q21"
+    },
+    "18.4.5": {
+      "title": "静态与动态尺度怎样选择，量化常见问题怎样定位？",
+      "shortAnswer": "推理权重通常固定，可部署前量化；激活随输入变化，既可使用代表性数据离线校准的固定尺度，也可按token或batch在运行时估计，不能把激活一概等同动态量化。常见问题是离群值拉宽MinMax、校准分布失配、分组轴/布局错误及敏感层误差放大。先核对实现，再比较逐层输出、饱和与任务质量，采用合适截断、粒度、缩放或保留精度，并用独立样本复测；回答踩坑经历时只陈述实际做过的对照，不能虚构案例。",
+      "explanation": "静态与动态主要区分尺度从何而来，而不是简单把权重和激活分成两类。极少的大值可能把整组刻度拉粗，部署输入又可能超出校准范围；修复前要分清是范围选择、数据代表性还是代码配置出了问题。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q5",
+          "title": "量化校准怎样做，MinMax、百分位、MSE、KL 各有什么局限？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q15",
+          "title": "FP8 为什么需要尺度管理，延迟缩放和块缩放各有什么作用？"
+        },
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q13",
+          "title": "对称、非对称以及不同粒度的量化如何区分？"
+        },
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q14",
+          "title": "GPTQ、AWQ 与 SmoothQuant 分别怎样处理量化误差？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q48",
+          "title": "哪些层应保留高精度，混合精度策略怎样确定？"
+        },
+        {
+          "file": "details/baidu-job.json",
+          "key": "baidu:project-speedup",
+          "title": "怎样把算子映射、通信与性能建模项目讲成可信的训练加速贡献？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.4.15",
+        "18.3.13",
+        "18.3.14",
+        "18.4.48",
+        "19.1.8"
+      ],
+      "references": [
+        {
+          "title": "NVIDIA TensorRT — Working with Quantized Types",
+          "url": "https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/work-with-quantized-types.html"
+        },
+        {
+          "title": "Hugging Face Transformers — Quantization Concepts",
+          "url": "https://huggingface.co/docs/transformers/main/quantization/concept_guide"
+        },
+        {
+          "title": "SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models",
+          "url": "https://arxiv.org/abs/2211.10438"
+        },
+        {
+          "title": "NVIDIA Transformer Engine — Low Precision Training Introduction",
+          "url": "https://docs.nvidia.com/deeplearning/transformer-engine-releases/release-2.15/user-guide/features/low_precision_training/introduction/introduction.html"
+        },
+        {
+          "title": "Microscaling Data Formats for Deep Learning",
+          "url": "https://arxiv.org/abs/2310.10537"
+        },
+        {
+          "title": "KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache",
+          "url": "https://arxiv.org/abs/2402.02750"
+        },
+        {
+          "title": "GGML — GGUF File Format Specification",
+          "url": "https://github.com/ggml-org/ggml/blob/master/docs/gguf.md"
+        },
+        {
+          "title": "https://doi.org/10.1145/1498765.1498785",
+          "url": "https://doi.org/10.1145/1498765.1498785"
+        },
+        {
+          "title": "https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html",
+          "url": "https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html"
+        },
+        {
+          "title": "Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM",
+          "url": "https://arxiv.org/abs/2104.04473"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q22 / Q24"
+    },
+    "18.4.16": {
+      "title": "Weight-only与权重加激活量化怎样参与矩阵计算？",
+      "shortAnswer": "Weight-only保留较高精度激活，低位权重按组打包，内核加载时解包并应用尺度/零点，常在片上恢复到合适精度后执行矩阵乘；先把整矩阵展开到显存会增加读写和峰值。权重加激活量化还需处理激活范围、动态或静态尺度及零点补偿，可使用设备支持的低位乘法路径，整数结果通常以更高位宽累加再恢复尺度，并非所有运算都在INT8完成。前者也可能因少搬权重提速，后者并非必然更快，应按负载、内核和质量验证。",
+      "explanation": "存成几位不等于计算和累加都用几位。小批解码可能受权重带宽限制，weight-only就有价值；大矩阵若能用高效低位指令，量化激活可能进一步获益，但转换开销、离群值和硬件支持都会改变最后结果。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q16",
+          "title": "W4A16 内核难在哪里，反量化耗时怎样评估？"
+        },
+        {
+          "file": "details/repo-02.json",
+          "key": "repo:02:q29",
+          "title": "QAT、PTQ 与常见量化方法、格式如何区分？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q6",
+          "title": "16 位权重降到 4 位为何不等于四倍加速？"
+        },
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q13",
+          "title": "对称、非对称以及不同粒度的量化如何区分？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q4",
+          "title": "INT8、FP8、FP4 与 MX 有何区别，低比特浮点是否必然占优？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.2.29",
+        "18.4.6",
+        "18.3.13",
+        "18.4.4"
+      ],
+      "references": [
+        {
+          "title": "NVIDIA TensorRT LLM — Documentation",
+          "url": "https://nvidia.github.io/TensorRT-LLM/"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        },
+        {
+          "title": "Hugging Face Transformers — Quantization Concepts",
+          "url": "https://huggingface.co/docs/transformers/main/quantization/concept_guide"
+        },
+        {
+          "title": "SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models",
+          "url": "https://arxiv.org/abs/2211.10438"
+        },
+        {
+          "title": "GGML — GGUF File Format Specification",
+          "url": "https://github.com/ggml-org/ggml/blob/master/docs/gguf.md"
+        },
+        {
+          "title": "KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache",
+          "url": "https://arxiv.org/abs/2402.02750"
+        },
+        {
+          "title": "Microscaling Data Formats for Deep Learning",
+          "url": "https://arxiv.org/abs/2310.10537"
+        },
+        {
+          "title": "NVIDIA Transformer Engine — Low Precision Training Introduction",
+          "url": "https://docs.nvidia.com/deeplearning/transformer-engine-releases/release-2.15/user-guide/features/low_precision_training/introduction/introduction.html"
+        },
+        {
+          "title": "NVIDIA TensorRT — Working with Quantized Types",
+          "url": "https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/work-with-quantized-types.html"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q23 / Q31"
+    },
+    "18.3.18": {
+      "title": "量化、剪枝与蒸馏分别改变什么，成本和收益如何比较？",
+      "shortAnswer": "量化以低位表示近似权重或激活，主要改变数值精度；剪枝删除或置零权重、通道或层，结构化与非结构化的执行收益不同；蒸馏训练学生学习教师分布、表示或生成样本，改变的是监督与能力迁移方式，常用于较小或不同结构的学生。PTQ通常不做常规训练更新，QAT会适应量化误差，剪枝是否再训练取决于方法，而蒸馏需要训练学生。三者可以组合，但零值不自动加速，小模型也要适配硬件，比较应计入质量、内存、延迟和整个生命周期成本。",
+      "explanation": "把数字存得更省、删掉部分计算结构、教另一个模型学会行为，是三条不同路线。它们可以先后组合，却会相互影响误差和成本；例如教师生成与学生训练也要花钱，不能只看最终文件小了多少就认定方案更划算。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q18",
+          "title": "LLM 知识蒸馏怎样做，与量化、剪枝有何不同？"
+        },
+        {
+          "file": "details/repo-02.json",
+          "key": "repo:02:q29",
+          "title": "QAT、PTQ 与常见量化方法、格式如何区分？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.2.29"
+      ],
+      "references": [
+        {
+          "title": "Distilling the Knowledge in a Neural Network",
+          "url": "https://arxiv.org/abs/1503.02531"
+        },
+        {
+          "title": "Hugging Face Transformers — Quantization Concepts",
+          "url": "https://huggingface.co/docs/transformers/main/quantization/concept_guide"
+        },
+        {
+          "title": "SparseGPT: Massive Language Models Can Be Accurately Pruned in One-Shot",
+          "url": "https://arxiv.org/abs/2301.00774"
+        },
+        {
+          "title": "SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models",
+          "url": "https://arxiv.org/abs/2211.10438"
+        },
+        {
+          "title": "GGML — GGUF File Format Specification",
+          "url": "https://github.com/ggml-org/ggml/blob/master/docs/gguf.md"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q25"
+    },
+    "18.4.48": {
+      "title": "INT8量化掉点严重时，怎样定位并选择补救方案？",
+      "shortAnswer": "先固定模型、模板、数据与解码，核对量化轴、尺度、零点、布局、饱和及实际内核，排除实现错误；再比较逐层输出并逐层恢复高精度，找最早明显分歧和真正影响任务的位置。若校准不覆盖部署语言、长度或领域，先补代表性样本；再评估更细粒度、合理截断、SmoothQuant等变换或敏感部分保留精度，仍达不到质量门槛时考虑匹配部署路径的QAT。修复要复测独立任务和性能，不存在一律首尾高精度或一律QAT的通用答案。",
+      "explanation": "大幅掉点可能是格式解析错了，也可能是某类长输入没被校准覆盖，不应一开始就用昂贵训练掩盖问题。把某层恢复高精度后质量是否回来，是有用的定位证据，但还要检查多个敏感层组合及重新引入的转换成本。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q48",
+          "title": "哪些层应保留高精度，混合精度策略怎样确定？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q5",
+          "title": "量化校准怎样做，MinMax、百分位、MSE、KL 各有什么局限？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q20",
+          "title": "何时需要 QAT，LSQ 怎样学习步长，PACT 怎样学习截断？"
+        },
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q14",
+          "title": "GPTQ、AWQ 与 SmoothQuant 分别怎样处理量化误差？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.4.5",
+        "18.4.20",
+        "18.3.14"
+      ],
+      "references": [
+        {
+          "title": "NVIDIA Transformer Engine — Low Precision Training Introduction",
+          "url": "https://docs.nvidia.com/deeplearning/transformer-engine-releases/release-2.15/user-guide/features/low_precision_training/introduction/introduction.html"
+        },
+        {
+          "title": "Hugging Face Transformers — Quantization Concepts",
+          "url": "https://huggingface.co/docs/transformers/main/quantization/concept_guide"
+        },
+        {
+          "title": "NVIDIA TensorRT — Working with Quantized Types",
+          "url": "https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/work-with-quantized-types.html"
+        },
+        {
+          "title": "SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models",
+          "url": "https://arxiv.org/abs/2211.10438"
+        },
+        {
+          "title": "Learned Step Size Quantization",
+          "url": "https://arxiv.org/abs/1902.08153"
+        },
+        {
+          "title": "PACT: Parameterized Clipping Activation for Quantized Neural Networks",
+          "url": "https://arxiv.org/abs/1805.06085"
+        },
+        {
+          "title": "Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference",
+          "url": "https://arxiv.org/abs/1712.05877"
+        },
+        {
+          "title": "GGML — GGUF File Format Specification",
+          "url": "https://github.com/ggml-org/ggml/blob/master/docs/gguf.md"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q27"
+    },
+    "18.4.6": {
+      "title": "为什么选择INT4，什么情况下能获得容量和带宽收益？",
+      "shortAnswer": "INT4把每个权重的本体存储降到4位，相比INT8理想减半、相比16位理想为四分之一，因此可能降低部署卡数、留下更多KV空间，并缓解权重读取主导的小批解码。实际还要存组尺度、零点及未量化部分，也有解包和反量化开销；W4A16不等于用原生四位算力完成整次推理。若瓶颈在计算、KV、通信或启动，时延未必同比下降，低位误差也需验证。应比较同质量与SLA下的完整内存和成本，不能由参数量直接保证某个设备一定放得下。",
+      "explanation": "INT4首先提供的是更少权重字节，不是一张四倍加速券。设备可能因此能装下模型或多一些并发，也可能因转换和其他瓶颈几乎不加速；选择它应依据真实部署账本，而不是只看位宽更低。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q6",
+          "title": "16 位权重降到 4 位为何不等于四倍加速？"
+        },
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q33",
+          "title": "量化能节省多少显存，为什么不一定同比省钱？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q16",
+          "title": "W4A16 内核难在哪里，反量化耗时怎样评估？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.3.33",
+        "18.4.16"
+      ],
+      "references": [
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        },
+        {
+          "title": "Hugging Face Transformers — Quantization Concepts",
+          "url": "https://huggingface.co/docs/transformers/main/quantization/concept_guide"
+        },
+        {
+          "title": "NVIDIA TensorRT LLM — Documentation",
+          "url": "https://nvidia.github.io/TensorRT-LLM/"
+        },
+        {
+          "title": "vLLM — Quantized KV Cache",
+          "url": "https://docs.vllm.ai/en/latest/features/quantization/quantized_kvcache/"
+        },
+        {
+          "title": "vLLM — Benchmark Suites",
+          "url": "https://docs.vllm.ai/en/latest/benchmarking/"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q28"
+    },
+    "18.4.4": {
+      "title": "FP8格式、尺度管理与训练推理支持有哪些要点？",
+      "shortAnswer": "FP8用有限指数和尾数折中范围与精度，常见E4M3偏有效精度、E5M2偏范围，具体变体的特殊值和边界仍需核对。低位浮点依然需要尺度管理，可按张量或块设置尺度，利用当前或历史amax等统计，处理溢出、下溢与分布变化；不是天然免校准。实际速度依赖设备原生路径、内核覆盖和形状，乘法输入、累加、输出与状态可用不同精度。训练还需验证梯度、尺度同步与收敛，推理和KV存储支持也不能由同一个FP8名称推定。",
+      "explanation": "指数能覆盖更大的数值范围，却不能让八位保存任意精确的数。尺度太大或太小都会损失信息，历史统计遇到突变也可能失准；某张卡能执行一种FP8矩阵乘，不代表所有算子、缓存和训练状态都能按同样方式切换。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q4",
+          "title": "INT8、FP8、FP4 与 MX 有何区别，低比特浮点是否必然占优？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q15",
+          "title": "FP8 为什么需要尺度管理，延迟缩放和块缩放各有什么作用？"
+        },
+        {
+          "file": "details/repo-02.json",
+          "key": "repo:02:q5",
+          "title": "FP16、BF16 与 FP8 混合精度怎样选择？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.4.15",
+        "18.2.5"
+      ],
+      "references": [
+        {
+          "title": "Microscaling Data Formats for Deep Learning",
+          "url": "https://arxiv.org/abs/2310.10537"
+        },
+        {
+          "title": "NVIDIA Transformer Engine — Low Precision Training Introduction",
+          "url": "https://docs.nvidia.com/deeplearning/transformer-engine-releases/release-2.15/user-guide/features/low_precision_training/introduction/introduction.html"
+        },
+        {
+          "title": "NVIDIA TensorRT — Working with Quantized Types",
+          "url": "https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/work-with-quantized-types.html"
+        },
+        {
+          "title": "PyTorch — Automatic Mixed Precision",
+          "url": "https://docs.pytorch.org/docs/2.15/amp.html"
+        },
+        {
+          "title": "PyTorch — Numerical Accuracy",
+          "url": "https://docs.pytorch.org/docs/2.15/notes/numerical_accuracy.html"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q30"
+    },
+    "18.3.17": {
+      "title": "怎样判断量化损失可接受，并定位退化层与子分布？",
+      "shortAnswer": "量化前先约定真实任务的质量和SLA门槛，再在独立评测中比较数值、模型与业务三层结果。核对格式/尺度后检查层输出误差和饱和，结合逐层恢复精度消融定位敏感位置；整体看PPL及长上下文、数字、代码、多语言等切片，不能用一个平均值掩盖严重退化。生成比较固定模板、采样与长度，并考虑随机波动；校准集不参与调参式刷评测。达到质量要求后再比较权重/KV峰值、TTFT、TPOT和有效吞吐，没有通用的PPL增幅许可。",
+      "explanation": "同样增加一点PPL，在不同基线和业务中意义不同，平均变化也可能隐藏少数重要能力失败。先设好接受条件，再用层级消融解释误差来源；否则容易为了一个好看的平均分，牺牲真实任务或把回答变短误当加速。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q17",
+          "title": "量化后怎样评估质量，哪些测试容易漏掉问题？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q48",
+          "title": "哪些层应保留高精度，混合精度策略怎样确定？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q7",
+          "title": "量化误差怎样跨层传播，能否认定 Softmax 最脆弱？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q8",
+          "title": "量化后 PPL 小幅变化意味着什么，怎样判断是否可接受？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.4.48",
+        "18.4.7",
+        "18.4.8"
+      ],
+      "references": [
+        {
+          "title": "Hugging Face Transformers — Quantization Concepts",
+          "url": "https://huggingface.co/docs/transformers/main/quantization/concept_guide"
+        },
+        {
+          "title": "vLLM — Quantized KV Cache",
+          "url": "https://docs.vllm.ai/en/latest/features/quantization/quantized_kvcache/"
+        },
+        {
+          "title": "Hugging Face Transformers — Perplexity of fixed-length models",
+          "url": "https://huggingface.co/docs/transformers/en/perplexity"
+        },
+        {
+          "title": "NVIDIA Transformer Engine — Low Precision Training Introduction",
+          "url": "https://docs.nvidia.com/deeplearning/transformer-engine-releases/release-2.15/user-guide/features/low_precision_training/introduction/introduction.html"
+        },
+        {
+          "title": "NVIDIA TensorRT — Working with Quantized Types",
+          "url": "https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/work-with-quantized-types.html"
+        },
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762"
+        },
+        {
+          "title": "Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference",
+          "url": "https://arxiv.org/abs/1712.05877"
+        },
+        {
+          "title": "vLLM — Benchmark Suites",
+          "url": "https://docs.vllm.ai/en/latest/benchmarking/"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q32"
+    },
+    "18.5.8": {
+      "title": "GEMM怎样沿M、N、K分块，并按瓶颈优化GPU实现？",
+      "shortAnswer": "对A[M,K]与B[K,N]，M/N划分输出tile，K划分逐段累加；把输入块搬入shared并在寄存器保留部分和，可让同一数据服务多个输出。继续优化合并访存、线程/warp布局、bank冲突和寄存器微块，在支持的类型与形状上用Tensor Core，利用双缓冲重叠下一块搬运。tile需平衡复用、shared、寄存器和占用，尾块填零且屏障一致。大规则矩阵、小矩阵和长瘦矩阵的瓶颈不同，应先验证正确性，再用时间线与Roofline选择调优并公平对照库实现。",
+      "explanation": "输出分块决定一组线程负责哪些结果，K分块决定每次拿多少原料来累加。块大能复用更多数据，也可能占满片上资源、减少并行工作；所以不能背一个固定块尺寸，应按形状和目标设备测出计算、搬运或启动究竟谁限制速度。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-05.json",
+          "key": "repo:05:q8",
+          "title": "手写 CUDA GEMM 怎样从正确分块走向高性能？"
+        },
+        {
+          "file": "details/repo-05.json",
+          "key": "repo:05:q4",
+          "title": "MFU、HFU 与 GPU-util 怎样计算和解释？"
+        },
+        {
+          "file": "details/repo-05.json",
+          "key": "repo:05:q7",
+          "title": "合并访存与 shared bank conflict 如何分别优化？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.5.4",
+        "18.5.7"
+      ],
+      "references": [
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        },
+        {
+          "title": "NVIDIA CUTLASS — Efficient GEMM in CUDA",
+          "url": "https://docs.nvidia.com/cutlass/latest/media/docs/cpp/efficient_gemm.html"
+        },
+        {
+          "title": "NVIDIA Nsight Compute — Profiling Guide",
+          "url": "https://docs.nvidia.com/nsight-compute/ProfilingGuide/"
+        },
+        {
+          "title": "PaLM: Scaling Language Modeling with Pathways",
+          "url": "https://arxiv.org/abs/2204.02311"
+        },
+        {
+          "title": "NVIDIA DCGM — Feature Overview",
+          "url": "https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/feature-overview.html"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Programming Guide",
+          "url": "https://docs.nvidia.com/cuda/archive/12.9.1/cuda-c-programming-guide/index.html"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q33 / Q34"
+    },
+    "18.5.7": {
+      "title": "Shared-memory bank conflict怎样判断和减少？",
+      "shortAnswer": "Shared-memory bank conflict要按同一warp实际内存事务、bank字宽和访问地址判断：不同bank可并行，同bank的不同字可能拆分服务；读取同一bank字可广播，并不自动构成冲突，读广播也不说明同址写入安全。常见32位bank字宽下，同一32位字内的不同字节读取也可共享广播。可用padding、swizzle或线程布局改变映射，但需核对元素宽度、向量指令、容量与对齐。它与global合并访存是两个问题，应分别用事务、冲突和耗时验证。",
+      "explanation": "显存访问是否容易合成较少事务，和数据进shared后是否争用同一bank，发生在不同层次。给二维数组多加一列有时能改善列访问，却可能增加资源或不适用其他dtype；必须画出线程访问的实际地址再判断。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-05.json",
+          "key": "repo:05:q7",
+          "title": "合并访存与 shared bank conflict 如何分别优化？"
+        }
+      ],
+      "relatedQuestionIds": [],
+      "references": [
+        {
+          "title": "NVIDIA CUDA C++ Programming Guide",
+          "url": "https://docs.nvidia.com/cuda/archive/12.9.1/cuda-c-programming-guide/index.html"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q35"
+    },
+    "18.5.4": {
+      "title": "FLOPs、FLOP/s与吞吐量怎样区分，如何判断GPU瓶颈？",
+      "shortAnswer": "FLOPs是完成指定前向或训练任务的浮点运算次数；FLOP/s常写FLOPS，是运算速率，可指同精度硬件峰值或实测速率；吞吐量则是tokens/s、samples/s或requests/s，需定义有效产出。判断瓶颈可用算术强度I=FLOPs/实际搬运字节，比较计算峰值与带宽×I，并结合计时和资源指标。Prefill常有较高复用，Decode小批常受权重/KV读取限制，但批量、长度和通信会改变结论；启动、依赖与同步也可能主导，GPU活动率不等于算力利用率。",
+      "explanation": "运算量像要做多少工作，运算速率像每秒能做多少，而吞吐量还要看每个有效样本需要多少工作。理论算力高不代表业务更快；相同tokens/s若模型、长度或质量不同，也不能直接比较效率，必须先对齐分母和负载。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-05.json",
+          "key": "repo:05:q4",
+          "title": "MFU、HFU 与 GPU-util 怎样计算和解释？"
+        },
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q1",
+          "title": "Prefill 与 Decode 有何不同，瓶颈为什么不总是固定的？"
+        },
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q24",
+          "title": "推理服务如何定义指标并做可信压测？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.3.1",
+        "18.3.24"
+      ],
+      "references": [
+        {
+          "title": "PaLM: Scaling Language Modeling with Pathways",
+          "url": "https://arxiv.org/abs/2204.02311"
+        },
+        {
+          "title": "NVIDIA DCGM — Feature Overview",
+          "url": "https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/feature-overview.html"
+        },
+        {
+          "title": "NVIDIA Nsight Compute — Profiling Guide",
+          "url": "https://docs.nvidia.com/nsight-compute/ProfilingGuide/"
+        },
+        {
+          "title": "FlashAttention",
+          "url": "https://arxiv.org/abs/2205.14135"
+        },
+        {
+          "title": "Orca: A Distributed Serving System for Transformer-Based Generative Models",
+          "url": "https://www.usenix.org/conference/osdi22/presentation/yu"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        },
+        {
+          "title": "vLLM — Benchmark Suites",
+          "url": "https://docs.vllm.ai/en/latest/benchmarking/"
+        },
+        {
+          "title": "Metrics — vLLM",
+          "url": "https://docs.vllm.ai/en/latest/design/metrics/"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q36 / Q53"
+    },
+    "18.4.47": {
+      "title": "端侧小模型与云端GPU推理在资源和部署上怎样取舍？",
+      "shortAnswer": "端侧先受可用内存、功耗、散热、后台竞争和离线要求约束，云端更关注并发、弹性、互连和服务SLA；两者都可能受算力或带宽限制，不能按平台名称固定归因。内存要计权重、量化元数据、KV、激活与工作区，逐项核查CPU/GPU/NPU的算子、格式、动态形状及回退拷贝。量化、融合、缓存和预分配可迁移思路，却须按后端重测。分别验收冷启动、首字、逐字、持续负载、能耗和真实质量，GGUF可加载也不保证目标NPU原生最快。",
+      "explanation": "个人设备的一次短演示可能很快，连续对话后却因温度和后台内存改变速度。云端的大批量吞吐优势也不等于端侧单请求体验。部署时先查整个执行链落在哪个后端，再判断是否需要更小模型、量化或云端协同。",
+      "articleDetailRefs": [
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q47",
+          "title": "端侧与云端部署有何不同，GGUF 为什么只是候选之一？"
+        },
+        {
+          "file": "details/repo-05.json",
+          "key": "repo:05:q20",
+          "title": "边缘和端侧部署大模型应先解决哪些约束？"
+        },
+        {
+          "file": "details/repo-05.json",
+          "key": "repo:05:q1",
+          "title": "GPU 的执行与存储层次为何适合深度学习？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.5.20",
+        "18.5.1"
+      ],
+      "references": [
+        {
+          "title": "ggml-org llama.cpp — Official repository",
+          "url": "https://github.com/ggml-org/llama.cpp"
+        },
+        {
+          "title": "GGML — GGUF File Format Specification",
+          "url": "https://github.com/ggml-org/ggml/blob/master/docs/gguf.md"
+        },
+        {
+          "title": "PyTorch ExecuTorch — How ExecuTorch Works",
+          "url": "https://docs.pytorch.org/executorch/stable/intro-how-it-works.html"
+        },
+        {
+          "title": "Hugging Face Transformers — Quantization Concepts",
+          "url": "https://huggingface.co/docs/transformers/main/quantization/concept_guide"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Programming Guide",
+          "url": "https://docs.nvidia.com/cuda/archive/12.9.1/cuda-c-programming-guide/index.html"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        },
+        {
+          "title": "NVIDIA — Hopper Architecture In-Depth",
+          "url": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q43"
+    },
+    "19.1.8": {
+      "title": "怎样讲清性能建模、数据搬运优化与分层激活诊断的真实贡献？",
+      "shortAnswer": "选择真实项目，先给模型形状、精度、硬件、质量与耗时基线，用Roofline、时间线及通信模型提出瓶颈假设；按证据选择分块复用、融合、缓冲池、预取/异步拷贝、缓存或量化，说明减少了哪段搬运及新增代价。分层统计激活范围、离群与输出误差，通过逐层恢复精度或单变量消融验证敏感位置。最后报告端到端延迟、有效吞吐、峰值和质量，区分局部与整网收益；只陈述本人职责和实际验证，预测标为估计，未做过的优化不写成经历。",
+      "explanation": "项目讲解要把“哪里慢、为什么改、改后怎样证明”连起来。分层误差能帮助缩小范围，却不能单凭某层数值差就断定它影响业务；还需受控恢复和任务验证。建模预测、单机实验与多机实测属于不同证据，应分别交代边界。",
+      "articleDetailRefs": [
+        {
+          "file": "details/baidu-job.json",
+          "key": "baidu:project-speedup",
+          "title": "怎样把算子映射、通信与性能建模项目讲成可信的训练加速贡献？"
+        },
+        {
+          "file": "details/repo-05.json",
+          "key": "repo:05:q21",
+          "title": "怎样让训练数据管道稳定喂满计算资源？"
+        },
+        {
+          "file": "details/repo-05.json",
+          "key": "repo:05:q8",
+          "title": "手写 CUDA GEMM 怎样从正确分块走向高性能？"
+        },
+        {
+          "file": "details/repo-13.json",
+          "key": "repo:13:case3:q6",
+          "title": "KV Cache 优化方法？"
+        },
+        {
+          "file": "details/repo-03.json",
+          "key": "repo:03:q33",
+          "title": "量化能节省多少显存，为什么不一定同比省钱？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q5",
+          "title": "量化校准怎样做，MinMax、百分位、MSE、KL 各有什么局限？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q7",
+          "title": "量化误差怎样跨层传播，能否认定 Softmax 最脆弱？"
+        },
+        {
+          "file": "details/repo-04.json",
+          "key": "repo:04:q48",
+          "title": "哪些层应保留高精度，混合精度策略怎样确定？"
+        }
+      ],
+      "relatedQuestionIds": [
+        "18.5.21",
+        "18.5.8",
+        "18.13.29",
+        "18.3.33",
+        "18.4.5",
+        "18.4.7",
+        "18.4.48"
+      ],
+      "references": [
+        {
+          "title": "https://doi.org/10.1145/1498765.1498785",
+          "url": "https://doi.org/10.1145/1498765.1498785"
+        },
+        {
+          "title": "https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html",
+          "url": "https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html"
+        },
+        {
+          "title": "Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM",
+          "url": "https://arxiv.org/abs/2104.04473"
+        },
+        {
+          "title": "PyTorch — torch.utils.data",
+          "url": "https://docs.pytorch.org/docs/2.15/data.html"
+        },
+        {
+          "title": "The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale",
+          "url": "https://arxiv.org/abs/2406.17557"
+        },
+        {
+          "title": "NVIDIA CUDA C++ Best Practices Guide",
+          "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+        },
+        {
+          "title": "NVIDIA CUTLASS — Efficient GEMM in CUDA",
+          "url": "https://docs.nvidia.com/cutlass/latest/media/docs/cpp/efficient_gemm.html"
+        },
+        {
+          "title": "NVIDIA Nsight Compute — Profiling Guide",
+          "url": "https://docs.nvidia.com/nsight-compute/ProfilingGuide/"
+        },
+        {
+          "title": "Fast Transformer Decoding: One Write-Head is All You Need",
+          "url": "https://arxiv.org/abs/1911.02150"
+        },
+        {
+          "title": "GQA: Training Generalized Multi-Query Transformer Models",
+          "url": "https://arxiv.org/abs/2305.13245"
+        },
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762"
+        },
+        {
+          "title": "PagedAttention paper",
+          "url": "https://arxiv.org/abs/2309.06180"
+        },
+        {
+          "title": "Automatic Prefix Caching — vLLM",
+          "url": "https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/"
+        },
+        {
+          "title": "Orca: A Distributed Serving System for Transformer-Based Generative Models",
+          "url": "https://www.usenix.org/conference/osdi22/presentation/yu"
+        },
+        {
+          "title": "vLLM — Quantized KV Cache",
+          "url": "https://docs.vllm.ai/en/latest/features/quantization/quantized_kvcache/"
+        },
+        {
+          "title": "KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache",
+          "url": "https://arxiv.org/abs/2402.02750"
+        },
+        {
+          "title": "NVIDIA Transformer Engine — Low Precision Training Introduction",
+          "url": "https://docs.nvidia.com/deeplearning/transformer-engine-releases/release-2.15/user-guide/features/low_precision_training/introduction/introduction.html"
+        },
+        {
+          "title": "H₂O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+          "url": "https://arxiv.org/abs/2306.14048"
+        },
+        {
+          "title": "Efficient Streaming Language Models with Attention Sinks",
+          "url": "https://arxiv.org/abs/2309.17453"
+        },
+        {
+          "title": "Hugging Face Transformers — Quantization Concepts",
+          "url": "https://huggingface.co/docs/transformers/main/quantization/concept_guide"
+        },
+        {
+          "title": "vLLM — Benchmark Suites",
+          "url": "https://docs.vllm.ai/en/latest/benchmarking/"
+        },
+        {
+          "title": "NVIDIA TensorRT — Working with Quantized Types",
+          "url": "https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/work-with-quantized-types.html"
+        },
+        {
+          "title": "SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models",
+          "url": "https://arxiv.org/abs/2211.10438"
+        },
+        {
+          "title": "Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference",
+          "url": "https://arxiv.org/abs/1712.05877"
+        }
+      ],
+      "sourceUrl": "https://zhuanlan.zhihu.com/p/2031444649823449112",
+      "sourceLabel": "知乎推理原文 · Q44 / Q47"
+    }
   }
 }

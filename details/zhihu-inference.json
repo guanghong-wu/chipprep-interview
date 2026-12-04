@@ -1,0 +1,456 @@
+{
+  "version": "knowledge-v7-zhihu",
+  "entries": {
+    "zhihu:2031444649823449112:q5": {
+      "details": [
+        {
+          "title": "显式投影与最小完整代码",
+          "paragraphs": [
+            "输入为当前块 [B,T,D]，拆头后 Q/K/V 为 [B,H,T,d]，d=D/H。历史 K/V 为 [B,H,P,d]，拼接后键长度 S=P+T；打分、掩码归一化、汇总与输出投影全部显式实现。接口每次返回输出和新缓存，首次 cache=None 即 Prefill；后续可传一个或多个新 token。代码无 bias/dropout，不依赖 SDPA 实现核心。"
+          ],
+          "formula": "Q=XW_Q，K_all=Concat(K_past,XW_K)，V_all=Concat(V_past,XW_V)；Y=Concat(softmax_masked(QK_allᵀ/√d)V_all)W_O",
+          "code": "import math\nimport torch\nfrom torch import nn\n\nclass CachedMHA(nn.Module):\n    # True means allowed/valid. Physical cache slots are never evicted.\n    def __init__(self, width, heads):\n        super().__init__()\n        if width <= 0 or heads <= 0 or width % heads:\n            raise ValueError(\"width must be positive and divisible by heads\")\n        self.width, self.heads, self.d = width, heads, width // heads\n        self.q = nn.Linear(width, width, bias=False)\n        self.k = nn.Linear(width, width, bias=False)\n        self.v = nn.Linear(width, width, bias=False)\n        self.out = nn.Linear(width, width, bias=False)\n\n    def forward(self, x, cache=None, valid=None, mask=None, causal=True):\n        if x.ndim != 3 or x.shape[-1] != self.width or min(x.shape[:2]) == 0:\n            raise ValueError(\"x must be nonempty [B,T,width]\")\n        if not x.is_floating_point():\n            raise ValueError(\"floating input required\")\n        b, t, _ = x.shape\n        if valid is None:\n            valid = torch.ones(b, t, dtype=torch.bool, device=x.device)\n        if valid.dtype != torch.bool or valid.shape != (b, t):\n            raise ValueError(\"valid must be bool [B,T], True=valid\")\n        valid = valid.to(x.device)\n        def project(layer):\n            return layer(x).reshape(b, t, self.heads, self.d).transpose(1, 2)\n        q, k, v = project(self.q), project(self.k), project(self.v)\n        offset = 0\n        all_valid = valid\n        if cache is not None:\n            if not isinstance(cache, (tuple, list)) or len(cache) != 3:\n                raise ValueError(\"cache must be (K,V,valid)\")\n            pk, pv, pvalid = cache\n            if (pk.ndim != 4 or pv.shape != pk.shape\n                    or pk.shape[:2] != (b, self.heads) or pk.shape[-1] != self.d):\n                raise ValueError(\"cached K,V must match [B,H,P,d]\")\n            offset = pk.shape[2]\n            if pvalid.dtype != torch.bool or pvalid.shape != (b, offset):\n                raise ValueError(\"cached valid must be bool [B,P]\")\n            if any(z.device != x.device for z in (pk, pv, pvalid)):\n                raise ValueError(\"cache must be on input device\")\n            if pk.dtype != k.dtype or pv.dtype != v.dtype:\n                raise ValueError(\"cache dtype must match projected K,V\")\n            k, v = torch.cat((pk, k), 2), torch.cat((pv, v), 2)\n            all_valid = torch.cat((pvalid, valid), 1)\n        s = k.shape[2]\n        work = torch.float64 if q.dtype == torch.float64 else torch.float32\n        scores = q.to(work) @ k.to(work).transpose(-1, -2) / math.sqrt(self.d)\n        if not torch.isfinite(scores).all() or not torch.isfinite(v).all():\n            raise ValueError(\"nonfinite scores or values\")\n        allowed = valid[:, None, :, None] & all_valid[:, None, None, :]\n        if causal:\n            qi = offset + torch.arange(t, device=x.device)\n            ki = torch.arange(s, device=x.device)\n            allowed = allowed & (ki[None, :] <= qi[:, None])\n        if mask is not None:\n            if mask.dtype != torch.bool or mask.shape not in [(t, s), (b, t, s)]:\n                raise ValueError(\"mask must be bool [T,S] or [B,T,S], True=allowed\")\n            extra = mask[None, None] if mask.ndim == 2 else mask[:, None]\n            allowed = allowed & extra.to(x.device)\n        masked = scores.masked_fill(~allowed, float(\"-inf\"))\n        maximum = masked.amax(-1, keepdim=True)\n        nonempty = allowed.any(-1, keepdim=True)\n        maximum = torch.where(nonempty, maximum, torch.zeros_like(maximum))\n        numerator = (masked - maximum).exp()\n        denom = numerator.sum(-1, keepdim=True)\n        prob = numerator / denom.clamp_min(torch.finfo(work).tiny)\n        mixed = prob @ v.to(work)\n        joined = mixed.transpose(1, 2).reshape(b, t, self.width).to(q.dtype)\n        return self.out(joined), (k, v, all_valid)\n\n# Prefill then decode; wrap deployment inference in torch.inference_mode().\n# model = CachedMHA(16, 4)\n# prefix_out, cache = model(prefix_x, valid=prefix_valid)\n# next_out, cache = model(next_x, cache=cache, valid=next_valid)\n",
+          "language": "python"
+        },
+        {
+          "title": "缓存偏移和 padding 元数据",
+          "paragraphs": [
+            "valid 只描述当前块 [B,T]，缓存中的历史有效位必须一起保存，不能把旧 padding 当有效键。mask 支持 [T,S] 或 [B,T,S]，True=允许；若从完整掩码切片，应取 [P:P+T,:P+T]。因果条件使用 j≤P+i，再屏蔽无效查询和键。不同样本有效长度可不同，但本例共享物理存储长度，不含逐请求分页或缓存驱逐。"
+          ]
+        },
+        {
+          "title": "全屏蔽行和有限数值边界",
+          "paragraphs": [
+            "禁止位置用 masked_fill 写负无穷，不能把分数乘零，也不能用布尔 mask 乘负无穷。全屏蔽行将归一化参照值安全置零，指数与概率均为零；无偏置输出投影保持零输出。非双精度打分提升到 FP32，检测非有限分数和 V；这能明确拒绝溢出，不能承诺任意极端有限输入都不会在投影中溢出。"
+          ]
+        },
+        {
+          "title": "整序列、分步和梯度如何对齐",
+          "paragraphs": [
+            "固定权重、输入和掩码，因果模式下将整序列结果与逐 token、混合分块结果拼接比较；随机布尔掩码、左/右 padding 和全屏蔽行单测。保留各步缓存计算图时，最终损失对全部输入及四个投影的梯度应与整序列一致；detach 后切断历史梯度属于不同训练语义。非因果分块看不到未来，不能要求与整序列双向注意力等价。"
+          ]
+        },
+        {
+          "title": "教学实现与服务内核的距离",
+          "paragraphs": [
+            "不计投影时，当前块注意力计算约 O(BTSD)，单层 K/V 共 2×B×H×S×d 个元素，换算字节时再乘元素大小，整模型再乘层数。本例 cat 会重新分配并复制历史，验证也会同步检查数值，不能据此宣称低延迟。位置编码由调用端处理，RoPE 需在缓存 K 前按正确位置施加；模型权重或前缀变更时旧缓存不可直接复用。"
+          ],
+          "formula": "单层 K/V 存储元素数=2×B×H×S×d；本例当前块分数矩阵元素数=B×H×T×S"
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q15": {
+      "details": [
+        {
+          "title": "FA1：先减少中间矩阵的外存往返",
+          "paragraphs": [
+            "FA1 保持稠密 Softmax 注意力的数学目标，将 Q/K/V 分块放入片上存储，维护行最大值、指数和与加权结果，避免把完整二次规模概率矩阵写回 HBM。反向按需重算中间量，用额外算术换取较少存储和访存；注意力核心计算仍是二次复杂度，收益不依赖掩码必须稀疏。"
+          ]
+        },
+        {
+          "title": "FA2：减少非矩阵工作并改进并行划分",
+          "paragraphs": [
+            "FA2 延后部分归一化以减少非矩阵乘法工作，沿查询序列分配多个线程块，使小 batch 或头数少时仍有并行度；块内采用更合适的 warp 分工，减少共享内存通信。不能只用“交换循环顺序”概括，更不能把跨线程块切查询与 Split-K 归约混为一谈；全屏蔽因果块的跳过也不是版本比较的全部。"
+          ]
+        },
+        {
+          "title": "FA3：利用 Hopper 异步能力",
+          "paragraphs": [
+            "FA3 利用 Hopper 的 TMA、异步 WGMMA 与 warp specialization，把搬运和计算以及块间矩阵乘、Softmax 更充分地重叠。其 FP8 路径还研究块量化与非相干处理以降低低精度误差，并非简单把所有 FP16 张量直接转成 FP8。当前官方 hopper 发布说明要求 H100/H800；精度和前反向支持需分别查看。"
+          ]
+        },
+        {
+          "title": "FA4：针对新的非矩阵瓶颈重新设计流水",
+          "paragraphs": [
+            "FA4 原论文聚焦 Blackwell：Tensor Core 更快后，指数单元和共享内存流量可能先成为瓶颈。设计包括更大的异步流水、结合硬件与软件的指数计算、减少不必要的在线重缩放，以及利用 Tensor Memory 和双 CTA MMA 优化反向。条件重缩放会追踪归一化尺度并最终校正，不是随意丢掉最大值更新；有限精度近似仍需检查数值误差。"
+          ]
+        },
+        {
+          "title": "论文、源码和实际选型分开核对",
+          "paragraphs": [
+            "核查于 2026-12-04：官方 FA2 CUDA 支持说明列 Ampere、Ada、Hopper；FA3 分支优化 Hopper；FA4 CuTeDSL 说明面向 Hopper 与 Blackwell，因此“FA4 仅支持 Blackwell”不准确。具体安装版本、头维度、数据类型、mask、dropout 和反向支持仍是独立约束，应在实际形状上测时延、显存与误差，本题未进行 GPU 跑分。"
+          ]
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q16": {
+      "details": [
+        {
+          "title": "正确掩码与 FlashAttention 的 IO 优化是两回事",
+          "paragraphs": [
+            "FlashAttention 即使计算稠密注意力，也能通过融合与分块减少 HBM 中间结果往返，并不完全依靠跳过因果上三角块。任意二维布尔 mask 不是所有 flash-attn 接口都接受的参数；先核对具体版本和后端能力，不能把掩码张量直接塞入不支持的内核。回退到支持相同语义的实现，优先保住正确性。"
+          ]
+        },
+        {
+          "title": "FlexAttention 如何描述不规则连接",
+          "paragraphs": [
+            "mask_mod(b,h,q_idx,kv_idx) 返回是否允许该连接，create_block_mask 将它整理成块级元数据，flex_attention 用 BlockMask 调度。完全屏蔽块可跳过，完全有效块可省去逐元素掩码判断，部分有效块仍要计算并应用原掩码。score_mod 可改分数，但仅把分数改成负无穷不必然让调度器识别可跳过块；两个接口目的不同。"
+          ]
+        },
+        {
+          "title": "避免负无穷乘法和全屏蔽 NaN",
+          "paragraphs": [
+            "若使用 scores += mask×(-inf)，未屏蔽项可能执行 0×(-inf) 得到 NaN，正确写法是 scores.masked_fill(~allowed,-inf) 或 where。整行都被屏蔽时，普通 Softmax 仍可能因负无穷减负无穷产生 NaN，应明确采用零输出、拒绝输入或其他业务约定，并验证所选后端的前向和梯度。缓存解码还必须把查询索引换为全局偏移后再判断因果关系。"
+          ]
+        },
+        {
+          "title": "元素稀疏怎样变成可兑现的块稀疏",
+          "paragraphs": [
+            "若每个元素独立以概率 r 被屏蔽，大小为 bq×bk 的块可完全跳过的概率只有 r^(bq×bk)；因此元素稀疏率高也可能几乎没有空块。减小块能减少无效算术，却会增加索引、调度和碎片成本；动态掩码还要计算 BlockMask。应比较端到端时延、构建耗时、有效块占比与输出/梯度误差，稳定模式可复用元数据，不能为加速擅自改变原连接关系。"
+          ],
+          "formula": "独立随机屏蔽假设下：P(整块可跳过)=r^(bq×bk)；语义正确不蕴含计算量按元素稀疏率下降"
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q26": {
+      "details": [
+        {
+          "title": "先澄清模型和目标，再选低精度格式",
+          "paragraphs": [
+            "Flow Matching 定义向量场回归的训练目标与概率路径，Transformer、UNet 等才是网络结构，不能由训练方法名称推出必须改网络。BF16 说明基线数值格式，不决定只能转 INT8。记录具体模型图、部署 GPU、后端真实算子、峰值显存和端到端时延，再选择 INT8、FP8 或更低位方案；纯伪量化不代表实际低比特加速。"
+          ]
+        },
+        {
+          "title": "校准要覆盖实际生成轨迹",
+          "paragraphs": [
+            "按部署使用的时间步调度、求解器、引导强度及条件/无条件分支采集激活，覆盖不同提示词、图像或视频形状与噪声种子。扩散 Transformer 的激活会随通道、样本和时间变化，统一静态范围未必合适，可比较细粒度权重量化、动态激活尺度或时间分组；哪种更好取决于校准代表性和运行时开销，不能照搬语言模型配方。"
+          ]
+        },
+        {
+          "title": "按层排查，不把所有算子一起降精度",
+          "paragraphs": [
+            "先做权重或线性层的局部实验，检查层输出重构误差、饱和比例与最终生成质量；再决定是否量化激活。归一化统计、Softmax、时间条件调制、残差或输出层可按敏感性保留 BF16/FP32，而不是无依据一律保留或全部量化。模型文件还包括尺度与高精度组件，压缩倍率和实际时延均不能只用权重位宽比例推算。"
+          ]
+        },
+        {
+          "title": "多步误差要结合求解器理解",
+          "paragraphs": [
+            "以 Euler 更新 x_next=x+Δt·v(x,t) 为例，量化引入的向量场误差会随后续状态和局部雅可比传播；既可能放大，也可能被抑制，不能声称 Flow Matching 一定数值更脆弱。比较不同时间步的向量场误差和最终样本，同时用固定种子定位变化，并用独立大样本评估质量，不能把逐像素不一致直接当作生成质量失败。"
+          ],
+          "formula": "Euler 一阶近似：e_next≈(I+Δt·J_v)e+Δt·δv；e 为状态偏差，J_v 为向量场对状态的雅可比，δv 为量化误差"
+        },
+        {
+          "title": "PTQ 不够时如何升级并验收",
+          "paragraphs": [
+            "官方 Model Optimizer 已提供 FLUX、SD3 等模型的 PTQ 示例，因此不能把 PTQ 必崩当成先验。若调校尺度、粒度和混合精度仍不达标，可在匹配原时间采样与目标的训练中加入伪量化，必要时增加教师约束；QAT 学习率、更新步数与停止点由保留集决定。最终结合任务质量、提示词遵循、坏例、显存和端到端延迟验收，不承诺固定训练轮数或收益。"
+          ]
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q37": {
+      "details": [
+        {
+          "title": "先画清物理数据路径",
+          "paragraphs": [
+            "常见独立GPU把主机DRAM中的数据搬入设备显存，链路可能经过CPU连接的PCIe根、交换机和GPU。具有CPU—GPU专用互连或共享物理内存的平台需要另画拓扑，不能一概写成PCIe。统一虚拟地址只解决地址空间辨识的一部分问题，不代表访问速度相同，更不等于数据无需迁移。先确认设备、缓冲区位置和传输方向，再讨论优化。"
+          ]
+        },
+        {
+          "title": "固定页、可分页与DMA",
+          "paragraphs": [
+            "固定页内存不会在这次传输期间被换出或移动，因而可作为DMA稳定访问的主机缓冲区。可分页内存的复制可能涉及驱动暂存和同步；不能仅凭Async后缀推断主机调用必定立即返回。固定页内存也不是越多越好，过度锁页会挤压系统可用内存；应复用适量的缓冲池，避免每批都重新注册或分配。"
+          ]
+        },
+        {
+          "title": "重叠需要依赖与生命周期正确",
+          "paragraphs": [
+            "要把下一批H2D与当前批计算重叠，应让它们没有数据依赖，并使用满足条件的流和复制引擎。计算流消费下一批前仍须等待相应事件，主机也不能在拷贝完成前改写或释放源缓冲区。PyTorch的non_blocking调用与跨流使用同样需要遵守这些约束；缓存分配器知道对象被释放，不等于设备上的异步访问已经结束。"
+          ]
+        },
+        {
+          "title": "如何判断搬运优化有效",
+          "paragraphs": [
+            "先在时间线上看GPU是否因输入断供而空闲，再核对每步字节数、传输次数和链路实测带宽。优先减少不必要的往返、合并小拷贝和复用常驻数据，再考虑流水重叠。GPUDirect RDMA等机制可以让设备数据路径避开主机暂存，但控制与资源管理并未消失；零拷贝也可能增加远端读取，最终应比较完整step的耗时。"
+          ]
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q38": {
+      "details": [
+        {
+          "title": "CPU层次也受拓扑影响",
+          "paragraphs": [
+            "CPU的寄存器与各级缓存服务于运行中的线程，部分缓存由核心共享，但具体层级、包含关系和共享范围依处理器而变。多插槽NUMA系统访问本地与远端DRAM的代价不同，线程绑核、内存首次分配位置和跨核共享都会影响表现。缓存一致性使共享内存更易使用，却不替代程序要求的同步，也不保证远端访问像本地一样快。"
+          ]
+        },
+        {
+          "title": "GPU片上和片外存储的分工",
+          "paragraphs": [
+            "寄存器服务于线程，shared memory用于协作线程显式复用数据；常见NVIDIA架构中shared与L1共享部分片上资源，但接口和语义不同。L2在设备内为多个SM提供共享缓存，片外内存可能是HBM或GDDR，不能把所有GPU都写成HBM。寄存器不足产生的local memory访问通常进入设备内存层次，而非另有一块快速线程私有SRAM。"
+          ]
+        },
+        {
+          "title": "位置、地址与一致性不是一回事",
+          "paragraphs": [
+            "一个CPU可识别的设备地址不意味着CPU可以按普通主存速度读取它；统一内存也可能涉及缺页迁移或远端访问。某些平台提供CPU—GPU硬件一致性互连，但不能据此推论所有独立GPU的各级缓存都自动互相一致。跨线程、跨流和跨设备共享数据，应分别核对内存可见性、执行顺序及对应的同步或原子操作要求。"
+          ]
+        },
+        {
+          "title": "把层次转成优化判断",
+          "paragraphs": [
+            "矩阵分块通过重复使用片上数据减少片外读取，合并访问减少浪费的内存事务，CPU侧则应观察缓存局部性、预取和NUMA分布。测试必须说明冷缓存还是热缓存、访问模式和工作集大小。GPU工作太少时，即使理论带宽很高也可能受延迟支配；缓存命中率较高，也不能单独证明运行已高效。"
+          ]
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q39": {
+      "details": [
+        {
+          "title": "从计算和字节估计出发",
+          "paragraphs": [
+            "对每行D个元素，先计算平方均值，再缩放输入并乘gamma。一个理想化实现读一次x、一次gamma并写一次y，约移动3Db字节，算术约4D次，b是每元素字节数；gamma被缓存或输入需要二次读取时，DRAM口径会变化。这个估算用于提出瓶颈假设，不能直接把有效字节除以时间当成实际总线带宽。"
+          ],
+          "formula": "r=(Σᵢxᵢ²/D+ε)^(-1/2)；yᵢ=xᵢ·r·γᵢ\n理想化算术强度 I≈4D/(3Db)=4/(3b) FLOP/byte"
+        },
+        {
+          "title": "选择线程与归约方案",
+          "paragraphs": [
+            "窄行可由一个warp处理，宽行可使用多个warp并先在各warp内归约，再聚合部分和。应让相邻线程读取连续数据，向量加载则必须满足地址对齐、行步长和尾部边界。不要固定认为float4总是更快，也不要假设每个D都适合同一block大小。多个行之间能否提供足够的block，同样决定设备利用程度。"
+          ]
+        },
+        {
+          "title": "资源、数值与融合的边界",
+          "paragraphs": [
+            "使用FP32累加通常有助于低精度输入的归约稳定，但要按基线核对epsilon、输出dtype和误差。保留整行中间值能减少重读，也可能提高寄存器压力甚至溢出到local memory。融合残差加法、缩放或后继运算可减少中间写回，但必须保留正确的计算顺序与必要精度，不能只因kernel数量少就认定整体更快。"
+          ]
+        },
+        {
+          "title": "如何验收一个优化版本",
+          "paragraphs": [
+            "用多种行数、隐藏维、数据类型及非整齐尾部检验数值，并检查零输入、极值与梯度需求。先测独立kernel的稳态时间，再看整模型关键路径。通过ncu观察访存效率、归约等待、寄存器和驻留情况；若工作过小，应考虑启动开销或融合。这里给出优化与验收方法，没有宣称做过GPU内核或性能实测。"
+          ]
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q40": {
+      "details": [
+        {
+          "title": "先确认测量与任务相关",
+          "paragraphs": [
+            "优先选择真正影响总时长的kernel，固定输入形状、dtype、工作负载及编译配置。ncu可能通过重放多次执行收集指标，并改变缓存或时钟条件；对并发任务尤其要核对采集模式。先比较无剖析基线和时间线，再阅读单核指标，不能把受到重放影响的时间直接当成线上服务延迟。"
+          ]
+        },
+        {
+          "title": "计算与存储吞吐共同解读",
+          "paragraphs": [
+            "Speed Of Light等概览展示相对于相应硬件路径的吞吐水平；Tensor Core与普通指令不能混用分母。结合指令与内存分析，看实际事务、读写字节和缓存命中。DRAM吞吐接近上限但有效数据比例低时，应先减少浪费；计算和带宽都不高，也可能是任务规模、依赖或同步限制，并非硬件没有瓶颈。"
+          ]
+        },
+        {
+          "title": "从warp与资源指标形成假设",
+          "paragraphs": [
+            "实际驻留warp与理论上限不同，驻留也不代表当前可发射。应结合eligible warps、发射活跃度和等待原因：长scoreboard常提示等待内存依赖，barrier提示同步等待，但都需要回到相关指令和访问模式。寄存器、shared memory、block数量、spill及bank冲突可解释资源限制；指标名称和可用性随架构、工具版本变化。"
+          ]
+        },
+        {
+          "title": "把优化动作放回闭环",
+          "paragraphs": [
+            "每轮明确一个假设，例如通过连续访问减少事务、通过tiling提高复用、通过独立工作或预取隐藏等待，或通过融合降低启动开销。保留正确性验证，并比较相同条件下的绝对耗时。某项利用率下降也可能是因为工作量减少而更快；最后回到完整模型或服务的关键路径，确认收益没有被通信、调度或其他kernel抵消。"
+          ]
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q41": {
+      "details": [
+        {
+          "title": "先区分延迟和吞吐约束",
+          "paragraphs": [
+            "一次访问有等待时间，链路又有单位时间可服务的数据量；达到带宽上限和由于依赖而等待，属于不同现象。一个串行指针追逐任务可能没有足够并发请求来达到带宽上限，小kernel还可能被主机提交或启动成本主导。Roofline帮助判断吞吐上限，但不能覆盖所有依赖、同步与调度效应。"
+          ]
+        },
+        {
+          "title": "占用率只是可驻留资源的一面",
+          "paragraphs": [
+            "寄存器、每block的shared memory、线程和block数量等共同约束可驻留warp。理论occupancy来自配置上限，实际occupancy还受运行中的工作分布和尾波影响。即使驻留很多warp，它们也可能同时等待同一阶段，因而eligible warp和发射活动不足。不能从nvidia-smi的GPU-util、SM吞吐或occupancy中的任何一个单独推断其余指标。"
+          ]
+        },
+        {
+          "title": "隐藏等待需要真正独立的工作",
+          "paragraphs": [
+            "可尝试增加独立block或线程内独立指令、预取数据、双缓冲或缩短关键依赖，并判断多余同步是否可以移除。只增加线程数不一定增加独立工作，若所有线程都在同一屏障前等待，收益很有限。也不能为提高occupancy盲目压低寄存器上限；出现spill或打破复用后，内存流量和指令数量可能反而增加。"
+          ]
+        },
+        {
+          "title": "把改动和证据对上",
+          "paragraphs": [
+            "先看网格规模是否填满设备，再结合等待采样、eligible warp、发射活动、资源报告和实际耗时定位。改变block大小时，同时记录访存、寄存器和总工作量是否变化。任务小时可比较融合或CUDA Graph等降低提交成本的方案，但它们不能消除有数据依赖的串行计算。最终以等价工作量下的时间和数值正确性验收。"
+          ]
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q42": {
+      "details": [
+        {
+          "title": "先确定比较对象",
+          "paragraphs": [
+            "先列旧卡、新卡、功耗范围、显存与业务负载，再比较同产品路线。RTX 40 系与部分专业 Ada 产品使用 GDDR6 或 GDDR6X，RTX Blackwell 的代表产品采用 GDDR7；B200、GB200 则属于另一条数据中心路线。把 HBM 容量和 NVL72 机架互联写成所有 Ada 显卡升级后的共同能力，会把产品级设计误当成架构统一特征。"
+          ]
+        },
+        {
+          "title": "低精度能力与产品边界",
+          "paragraphs": [
+            "RTX Blackwell 白皮书列出第五代 Tensor Core 对 FP4、FP6 等矩阵运算的支持，但格式、缩放、累加与可用吞吐仍要逐项确认。FP4 不是把任意 INT4 权重直接交给硬件即可使用，量化尺度和布局必须与内核协议匹配。数据中心的 Transformer Engine、HBM 和多卡系统能力也不能直接推导为任意 RTX 的完整配置。"
+          ]
+        },
+        {
+          "title": "软件迁移需要重新适配",
+          "paragraphs": [
+            "检查驱动与工具链兼容、目标计算能力、库版本及实际内核覆盖；数据中心与 RTX Blackwell 还存在不同计算能力和指令实现。旧程序能运行与能使用新特性是两件事，新精度还需导出、校准和正确内核支持。不能笼统说 CUDA 12.x 都已具备所有 FP4 路径，也不能把某个新 Attention 实现当成升级必选项。"
+          ]
+        },
+        {
+          "title": "用相同负载验收收益",
+          "paragraphs": [
+            "固定模型、输入输出长度、并发与质量标准，分开比较预填充、逐步解码、显存占用和跨卡通信。查看带宽、算力、启动及同步瓶颈，低比特节省可能被解包或不支持算子抵消。报告冷暖请求与尾延迟，不用峰值 Tensor 算力比例直接承诺端到端加速。"
+          ]
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q45": {
+      "details": [
+        {
+          "title": "为何需要缓存与复用",
+          "paragraphs": [
+            "频繁直接分配和释放设备内存可能带来开销与同步，缓存分配器因此保留从底层取得的内存，并在安全时复用。native实现还会进行可用块选择、拆分和合并等管理；具体阈值和策略属于版本实现，不能机械背成永久固定的两种块大小。cudaMallocAsync后端由CUDA流有序内存池参与管理，需要按后端理解行为。"
+          ]
+        },
+        {
+          "title": "三个口径与可见范围",
+          "paragraphs": [
+            "memory_allocated主要反映活跃Tensor相关分配，memory_reserved反映缓存分配器持有的内存，nvidia-smi还可能包括上下文、库和其他分配路径。因此reserved高于allocated不自动表示泄漏。PyTorch的内存快照也不能观察所有直接CUDA分配，例如部分通信库缓冲区；应将分配器统计与进程、设备侧现象对照。"
+          ]
+        },
+        {
+          "title": "异步生命周期为什么重要",
+          "paragraphs": [
+            "CPU删除对象时，GPU的相关kernel或复制可能仍在执行。分配器需要按流顺序或事件安全地复用内存；在不同流上使用Tensor，应按框架语义建立依赖，必要时使用record_stream或明确同步来描述生命周期。过早重用与错误等待是正确性问题，不能通过调用empty_cache替代；过晚释放也可能抬高峰值。"
+          ]
+        },
+        {
+          "title": "怎样排查与验证",
+          "paragraphs": [
+            "先在相同迭代边界比较当前、峰值和多轮稳态趋势，检查保留计算图、日志或容器引用、动态形状及外部分配。采集支持版本的内存历史与快照，定位哪些块仍活跃、哪些等待复用。empty_cache只能释放符合条件的闲置缓存，不能让活跃Tensor消失，也通常不适合每步都调用。针对真实原因改动后，再核对吞吐和峰值显存。"
+          ]
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q46": {
+      "details": [
+        {
+          "title": "先定义语义和分发契约",
+          "paragraphs": [
+            "明确输入形状、类型、设备、步长、空张量、返回分配及是否原地修改，再用 TORCH_LIBRARY 或 torch.library 定义 Schema。CPU 与 CUDA 内核通过相应 dispatch key 注册，调用方统一使用 torch.ops。若有原地写入或别名关系，Schema 必须正确声明；CUDA 实现还应遵循当前流、设备与错误检查，不能偷偷转 CPU 或无条件全局同步。"
+          ]
+        },
+        {
+          "title": "补齐框架所需的信息",
+          "paragraphs": [
+            "Fake/Meta 实现只推导输出形状、步长、类型和设备，不能读取输入实际值；本例约定输出连续，因此元信息也按连续输出构造。训练支持显式注册 backward 与必要的上下文，反向由框架理解的算子组成。使用现代接口时优先 register_fake、register_autograd，先加载定义再添加注册；旧版本的兼容方式与支持范围需单独说明。"
+          ]
+        },
+        {
+          "title": "一个可验证的最小实例",
+          "paragraphs": [
+            "示例只接受浮点输入，计算 y=αx+β，标量参数不求梯度，输入梯度为 α乘以上游梯度；CPU、CUDA 注册当前都调用参考表达式，生产再替换为实际内核。覆盖非连续输入、空形状和多种类型，数值测试与双精度 gradcheck 检查数学结果，opcheck 检查注册契约，两者不能互相替代。",
+            "代码按接口可用性选择现代注册或旧版兼容分支；兼容分支用于验证数学和调度概念，不等于现代编译集成已通过。自定义算子还可能成为融合边界，因此应先比较直接使用原生算子或编译器融合的方案。"
+          ],
+          "code": "import torch\n\n# Reference kernels, not fused optimized kernels; namespace is kept alive by lib.\nlib = torch.library.Library('interview_deploy', 'DEF')\nlib.define('affine(Tensor x, float alpha, float beta) -> Tensor')\n\ndef reference(x, alpha, beta):\n    if not x.is_floating_point():\n        raise ValueError('floating-point input required')\n    return (x * alpha + beta).contiguous()\n\nlib.impl('affine', reference, 'CPU')\nlib.impl('affine', reference, 'CUDA')\n\ndef fake(x, alpha, beta):\n    if not x.is_floating_point():\n        raise ValueError('floating-point input required')\n    return torch.empty_like(x, memory_format=torch.contiguous_format)\n\nmodern = all(hasattr(torch.library, name) for name in\n             ('register_fake', 'register_autograd'))\nif modern:\n    torch.library.register_fake('interview_deploy::affine')(fake)\n    def setup_context(ctx, inputs, output):\n        ctx.alpha = inputs[1]\n    def backward(ctx, grad):\n        return grad * ctx.alpha, None, None\n    torch.library.register_autograd('interview_deploy::affine', backward,\n                                   setup_context=setup_context)\n    def affine(x, alpha, beta):\n        return torch.ops.interview_deploy.affine(x, alpha, beta)\nelse:\n    # Legacy CPU validation path for old PyTorch without the modern APIs.\n    lib.impl('affine', fake, 'Meta')\n    class LegacyAffine(torch.autograd.Function):\n        @staticmethod\n        def forward(ctx, x, alpha, beta):\n            ctx.alpha = alpha\n            return torch.ops.interview_deploy.affine(x, alpha, beta)\n        @staticmethod\n        def backward(ctx, grad):\n            return grad * ctx.alpha, None, None\n    def affine(x, alpha, beta):\n        return LegacyAffine.apply(x, alpha, beta)",
+          "language": "python"
+        },
+        {
+          "title": "验收与真实经历表达",
+          "paragraphs": [
+            "还要检查 torch.compile、动态形状、异步执行及安装版本，并在预热后比较完整调用开销与吞吐。可按真实经历讲清原算子的耗时证据、选择的融合或访存方案、回退条件和质量验收；没有做过的部分直接说明。附带的 CPU 报告列出已验证项目与环境限制，本机旧 PyTorch 不支持的现代接口不应写成测试成功。"
+          ]
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q48": {
+      "details": [
+        {
+          "title": "三个数量分别代表什么",
+          "paragraphs": [
+            "锁定源码中，n_batch 表示可提交的最大逻辑批大小，n_ubatch 表示物理执行最大微批，n_seq_max 限制序列状态数量；server 的 --parallel 控制槽位数。这里 Token 数不是请求数，也不是 Transformer 训练张量里的批维度。旧 llama_batch 可以容纳一条或多条序列，当前头文件已标为弃用并推荐 llama_batch_ext，新接口依然保留序列与位置语义。"
+          ]
+        },
+        {
+          "title": "用数字说明预填充和解码",
+          "paragraphs": [
+            "例如一条 500 Token 的 Prompt 在逻辑上是一个序列、500 个输入 Token；若物理上限设为 128，执行需切分，示意可分为 128、128、128、116。另一个场景中四条活跃序列各前进一步，可以组织四个新 Token 共同计算，而不是分别把它们称为四个长度为一的独立服务器。实际切分还受序列兼容、模型与内存实现影响。"
+          ]
+        },
+        {
+          "title": "持续批处理属于服务调度",
+          "paragraphs": [
+            "server 明确支持并行解码和持续批处理，可在迭代过程中安排新的或结束的请求；它不是简单把 --batch-size 改大。共享前缀、KV 分配、长 Prompt 与短解码的混合会改变行为，槽位数也不等于每个请求可无限占用完整上下文。应核对所用版本的上下文与统一 KV 配置，不能沿用旧版默认值解释当前服务。"
+          ]
+        },
+        {
+          "title": "怎样测试是否合适",
+          "paragraphs": [
+            "固定 Prompt 与输出长度分布，分别改变逻辑批、微批和槽位，测吞吐、首 Token、逐 Token 间隔、尾延迟及峰值内存。微批增大可能提高设备利用却增加临时缓冲，并发提高也可能降低单请求速度。与其他推理框架比较时保持相同模型、质量和硬件条件，不凭框架名字断言调度优劣。"
+          ]
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q49": {
+      "details": [
+        {
+          "title": "文件映射与设备放置",
+          "paragraphs": [
+            "GGUF 存储张量与模型元数据，mmap 可利用操作系统页缓存映射文件，冷盘读取、缺页和工作集仍有成本，不能保证所有启动都更快。CPU 可读取映射数据，但独立 GPU offload 通常仍需设备侧权重和传输；显存还包括 KV、激活、工作区及可能的重排副本。用 --gpu-layers 和设备分配策略时检查实际放置与内存余量，跨设备搬运可能抵消算力收益。"
+          ]
+        },
+        {
+          "title": "量化需要匹配实际计算路径",
+          "paragraphs": [
+            "低比特格式减少权重存储和读取，后端可能使用量化点积、分块解包或反量化后矩阵乘，不能统一说最终总是 FP16 GEMM。选择格式应同时看支持的算子、批量和形状，低比特引入的解码与布局转换也需计时。关键层采用较高精度或混合预设时，整模型大小不等于名义位数乘参数量。"
+          ]
+        },
+        {
+          "title": "图、缓冲和流的复用",
+          "paragraphs": [
+            "执行图可在兼容条件下复用，调度器预留计算缓冲，减少反复构图与申请内存；图形状变化或不兼容时仍需更新。CUDA 后端还有图缓存和多流执行机制，但不能推广成所有后端均使用 CUDA Graph。流之间有事件依赖且共享带宽，异步不等于无同步，过多并发可能增加争用。"
+          ]
+        },
+        {
+          "title": "缓存、批处理与验收",
+          "paragraphs": [
+            "稳定前缀可复用 KV，必须匹配 Token、模型配置和数据隔离；它省的是重复预填充，并非直接复用完整答案。持续批处理、线程与 NUMA 设置按负载调节，测试冷暖启动、长短输入及不同并发。记录 TTFT、TPOT、整请求分位数、吞吐与峰值内存，并通过困惑度和任务评测确认量化质量，不用仅一个 tokens/s 代表全部体验。"
+          ]
+        }
+      ]
+    },
+    "zhihu:2031444649823449112:q50": {
+      "details": [
+        {
+          "title": "家族和具体布局",
+          "paragraphs": [
+            "K 格式共同采用较大超块及局部参数，但 Q2_K、Q3_K、Q6_K 的分组、符号和尺度字段不同，不能把 Q4_K 的八乘三十二套给全部家族。当前 Q4_K 的 block 包含 d、dmin 两个半精度数，十二字节紧凑尺度，以及一百二十八字节四位权重码；总计一百四十四字节，对应二百五十六个权重，块内平均四点五位，不包括文件其他元数据。"
+          ],
+          "formula": "sizeof(block_q4_K)=2×2+12+128=144 字节；bpw=144×8/256=4.5。第j个子块的重建：x̂_i=(float(d)·s_j)·q_i−float(dmin)·m_j。"
+        },
+        {
+          "title": "scale 与 min 的六位解包",
+          "paragraphs": [
+            "每个子块的两个六位整数分别乘全局 d、dmin，重建形式为 d乘局部尺度乘码值，再减去 dmin乘局部偏移。十二字节恰好容纳十六个六位数，前四组低六位直接保存，后四组的高两位借用前面字节的高位，不能按十二个独立八位 scale 读取。局部 min 表示被减去的非负幅度，不宜与带符号最小值混为一谈。"
+          ],
+          "code": "def scale_min_j(packed, j):\n    if len(packed) != 12 or not 0 <= j < 8:\n        raise ValueError('expected 12 bytes and subblock 0..7')\n    if j < 4:\n        return packed[j] & 63, packed[j + 4] & 63\n    scale = (packed[j + 4] & 15) | ((packed[j - 4] >> 6) << 4)\n    minimum = (packed[j + 4] >> 4) | ((packed[j] >> 6) << 4)\n    return scale, minimum\n\ndef dequant_q4_k(d, dmin, packed_scales, qs):\n    # d and dmin are FP16 storage values already converted to Python float.\n    if len(qs) != 128:\n        raise ValueError('expected 128 quant bytes')\n    output = []\n    for block in range(8):\n        scale, minimum = scale_min_j(packed_scales, block)\n        for position in range(32):\n            byte = qs[(block // 2) * 32 + position]\n            q = (byte >> (4 * (block % 2))) & 15\n            output.append((d * scale) * q - dmin * minimum)\n    return output",
+          "language": "python"
+        },
+        {
+          "title": "权重半字节不是相邻元素配对",
+          "paragraphs": [
+            "每六十四个权重分成前后三十二个：同一字节低半字节对应前组某个位置，高半字节对应后组相同位置。因此原位置零和三十二成对，而不是零和一。附带算例分别验证六位字段往返和两组半字节重建，避免只验证公式却忽略实际内存排列。"
+          ]
+        },
+        {
+          "title": "拟合过程与混合类型",
+          "paragraphs": [
+            "当前无 importance 权重的参考路径调用 make_qkx2_quants；带权路径使用 make_qkx3_quants 和尺度再量化，优化带权重构误差，并非固定五轮通用聚类。Q4_K_M 会按张量角色及模型条件选择 Q4_K 和其他精度，不能描述成独立块结构。CPU、CUDA 等后端可能使用量化点积、局部解包或浮点内核，位宽本身不保证特定硬件路径或速度。"
+          ]
+        }
+      ]
+    }
+  }
+}

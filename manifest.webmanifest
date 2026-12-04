@@ -1,7 +1,7 @@
 {
   "name": "芯练 · AI大模型与芯片面试",
   "short_name": "芯练",
-  "description": "2135道AI面试练习题，百度训练加速岗位题单、全量仓库专题与详细解析。",
+  "description": "2150道AI面试题，百度训练加速与知乎推理52问，详细解析与自测。",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
